@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>app.wardrobestudio.fittingroom</string>
+  <key>CFBundleName</key>
+  <string>Fitting Room</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Take photos to add clothes and review an outfit.</string>
+</dict>
+</plist>

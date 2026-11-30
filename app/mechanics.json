@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "values": [
+    {"name":"board aspect ratio","group":"outfit editor","value":1.09,"source":"JS j4e at 0x1d6131"},
+    {"name":"minimum piece size","group":"outfit editor","value":8,"unit":"percent","source":"JS oc at 0x1d5b4c"},
+    {"name":"maximum piece size","group":"outfit editor","value":90,"unit":"percent","source":"JS oc at 0x1d5b4c"},
+    {"name":"keep pieces inside the board","group":"outfit editor","value":true,"source":"JS oc at 0x1d5b4c"},
+    {"name":"resize multiplier","group":"outfit editor","value":"(startWidth + 2 * horizontalDeltaPercent) / startWidth","source":"JS cTe.Y2 at 0x1f59c2 and r$ at 0x1efea0"},
+    {"name":"maximum pieces on board","group":"outfit editor","value":14,"source":"JS VL at 0x1d5a2e and cTe.Wb at 0x1f774a"},
+    {"name":"new piece on occupied board","group":"outfit editor","value":"center (48,48), size 38 x 42","unit":"percent","source":"JS cTe.Wb at 0x1f774a"},
+    {"name":"auto-arrangement grid cutoff","group":"outfit editor","value":6,"unit":"pieces","source":"JS nK at 0x19c404"},
+    {"name":"arrow key movement","group":"controls","value":1,"unit":"percent","source":"JS cTe piece key handler at 0x1fcd73"},
+    {"name":"shift arrow movement","group":"controls","value":5,"unit":"percent","source":"JS cTe piece key handler at 0x1fcd73"},
+    {"name":"undo history","group":"outfit editor","value":40,"unit":"edits","source":"JS cTe.le at 0x1f0cf7"},
+    {"name":"history geometry precision","group":"outfit editor","value":0.1,"unit":"percent","source":"JS Bf at 0x1efc08"},
+    {"name":"minimum saved outfit pieces","group":"outfit editor","value":1,"source":"JS cTe.Ld at 0x1f9055"},
+    {"name":"maximum outfit name length","group":"outfit editor","value":60,"unit":"UTF-16 code units","source":"JS cTe name field at 0x1fff29"},
+    {"name":"maximum folder name length","group":"outfit folders","value":40,"unit":"UTF-16 code units","source":"JS o4e at 0x1cf0d1 and nG at 0x1cfc49"},
+    {"name":"standard suggestion slots","group":"outfit ideas","value":"top, bottoms, shoes","source":"JS jPe at 0x1e7d66"},
+    {"name":"studio suggestion target","group":"outfit ideas","value":20,"source":"JS gm at 0x1e7cde and APe at 0x1e92e1"},
+    {"name":"daily inspiration default minimum","group":"outfit ideas","value":10,"unit":"pieces","source":"JS rf at 0x1ec52e"},
+    {"name":"offline layer threshold","group":"outfit ideas","value":17,"unit":"degrees Celsius","estimated":true},
+    {"name":"offline suggestion ranking","group":"outfit ideas","value":"occasion and neutral color matching","estimated":true}
+  ]
+}

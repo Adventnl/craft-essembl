@@ -1,0 +1,18 @@
+{
+  "id": "unk_22b9df51a6eab8ef",
+  "revision": 2,
+  "question": "What does the original app look like when an account has wardrobe items?",
+  "severity": "medium",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "Read bundled styles and view feature previews",
+    "Compare the desktop build with an original capture when available"
+  ],
+  "evidence_for": [
+    "ev_9189ed4b62971d5c9bad5847bd91d9a90d2ebcd404f55fdebcbfcb94b8f4c696",
+    "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc"
+  ],
+  "evidence_against": [],
+  "resolution": "The supplied wardrobe preview shows Pieces and Outfits, search, category filters, and three columns of garment pictures. The packaged editor preview shows an interactive outfit board. The desktop version keeps those affordances with its own artwork and layout. The original's live signed-in view was outside the captures."
+}

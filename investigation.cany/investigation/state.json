@@ -1,0 +1,69 @@
+{
+  "revision": 13,
+  "brief": null,
+  "plan": [
+    {
+      "title": "Identify the app and its main screens",
+      "status": "done",
+      "why": "Reading the app"
+    },
+    {
+      "title": "Trace how outfits and the wardrobe work",
+      "status": "done",
+      "why": "Tracing the main features"
+    },
+    {
+      "title": "Build the desktop version",
+      "status": "done",
+      "why": "Building the desktop app"
+    },
+    {
+      "title": "Open the app and check its picture",
+      "status": "done",
+      "why": "Checking the app"
+    },
+    {
+      "title": "Review what still needs comparison",
+      "status": "done",
+      "why": "Reviewing the comparison"
+    },
+    {
+      "title": "Trace the original app’s code",
+      "status": "done",
+      "why": "Read the shipped JavaScript handlers and checked their byte offsets"
+    },
+    {
+      "title": "Read native pseudocode",
+      "status": "blocked",
+      "why": "The feature code is JavaScript and the Dalvik launcher has no working host decompiler"
+    },
+    {
+      "title": "Update and rebuild Wardrobe Studio",
+      "status": "done",
+      "why": "Six tests passed and Craft Anything verified the final build opens"
+    }
+  ],
+  "hypotheses": [],
+  "findings": [
+    {
+      "id": "fnd_1",
+      "statement": "The APK contains a Vite web bundle. Its outfit editor uses percentage coordinates, bounded resizing, keyboard nudging, and a 40-edit undo history. The client sends outfit generation and feedback to its service.",
+      "evidence_ids": [
+        "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc",
+        "ev_d6f46ce12cdb54cb64990d29c74416c895eeaea52055f48269cdb4263e473ca8"
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "fnd_2",
+      "statement": "Essembl’s Android launcher delegates to Capacitor. The shipped Vite JavaScript has the outfit board implementations, including its 14-piece capacity, role-based arrangement, and release-or-blur grouping of keyboard nudges. app/MECHANICS.md lists their byte offsets in the shipped bundle.",
+      "evidence_ids": [
+        "ev_8b4ccfa101f3d900a8febe9ae8c399aa06d11ac3160c434d3e9213b45d6acb7c",
+        "ev_f222e78216f69e1c6ac5e29405a856293b2656b2444e56f837c48bd8f87cb30a"
+      ],
+      "confidence": "observed"
+    }
+  ],
+  "handoff": "Rebuilt app/ as Fitting Room, a distinct mobile H5 interface based on the 21 supplied references. The macOS default wraps app/web in WKWebView and the previous egui editor remains available with --desktop. The new screens cover photo capture and import, style profile (styles, occasions, brands, votes, and basics), wardrobe, styling ideas, outfit board, and sample shopping matches. The native bridge supports Apple Vision tags and Apple Intelligence advice when available. Node logic checks passed for profile changes, saved state, ranking, pinned garments, matching, board actions, and save failures. The six Rust tests passed. The final rebuild_check built and captured the app at 840×1596 in checks/round-0/screenshot.png. Compared the new image with all 21 reference images and verified the outfit collage rendered within its panel. Original Android runtime mechanics, live camera permissions, and real generative responses remain unverified. Browser automation was unavailable in this session.",
+  "updated": "2026-11-30T14:53:01Z"
+}

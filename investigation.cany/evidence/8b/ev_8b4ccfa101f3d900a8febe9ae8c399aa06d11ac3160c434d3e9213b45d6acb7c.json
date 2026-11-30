@@ -1,0 +1,454 @@
+{
+  "id": "ev_8b4ccfa101f3d900a8febe9ae8c399aa06d11ac3160c434d3e9213b45d6acb7c",
+  "subject": {
+    "kind": "apk",
+    "sha256": "b12ab66efa7d196dc842bb2517057d4c4dc4af05633e26c1f27e102174acc8bc",
+    "name": "base.apk"
+  },
+  "operation": "android_components_list",
+  "params": {
+    "kind": "activity",
+    "limit": 15,
+    "offset": 0,
+    "path": null,
+    "reachable_only": false
+  },
+  "result": {
+    "by_kind": {
+      "activity": {
+        "reachable_from_outside": 8,
+        "total": 28
+      },
+      "provider": {
+        "reachable_from_outside": 0,
+        "total": 5
+      },
+      "receiver": {
+        "reachable_from_outside": 8,
+        "total": 20
+      },
+      "service": {
+        "reachable_from_outside": 2,
+        "total": 16
+      }
+    },
+    "components": [
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": true,
+        "exported_attribute": true,
+        "intent_filters": [
+          {
+            "actions": [
+              "android.intent.action.MAIN"
+            ],
+            "categories": [
+              "android.intent.category.LAUNCHER"
+            ],
+            "data": []
+          },
+          {
+            "actions": [
+              "android.intent.action.VIEW"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT",
+              "android.intent.category.BROWSABLE"
+            ],
+            "data": [
+              "scheme=https host=app.essembl.com"
+            ]
+          },
+          {
+            "actions": [
+              "android.intent.action.VIEW"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT",
+              "android.intent.category.BROWSABLE"
+            ],
+            "data": [
+              "scheme=essembl"
+            ]
+          }
+        ],
+        "kind": "activity",
+        "name": "com.essembl.app.MainActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": true,
+        "read_permission": null,
+        "who_can_reach": "any_app",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": true,
+        "exported_attribute": true,
+        "intent_filters": [
+          {
+            "actions": [
+              "android.intent.action.SEND"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT"
+            ],
+            "data": [
+              "mimeType=image/*"
+            ]
+          },
+          {
+            "actions": [
+              "android.intent.action.SEND_MULTIPLE"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT"
+            ],
+            "data": [
+              "mimeType=image/*"
+            ]
+          },
+          {
+            "actions": [
+              "android.intent.action.SEND"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT"
+            ],
+            "data": [
+              "mimeType=text/plain"
+            ]
+          }
+        ],
+        "kind": "activity",
+        "name": "app.supernotes.sendIntent.SendIntentActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": true,
+        "read_permission": null,
+        "who_can_reach": "any_app",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": true,
+        "exported_attribute": true,
+        "intent_filters": [
+          {
+            "actions": [
+              "android.intent.action.VIEW"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT",
+              "android.intent.category.BROWSABLE"
+            ],
+            "data": [
+              "scheme=@0x7f12006f"
+            ]
+          },
+          {
+            "actions": [
+              "android.intent.action.VIEW"
+            ],
+            "categories": [
+              "android.intent.category.DEFAULT",
+              "android.intent.category.BROWSABLE"
+            ],
+            "data": [
+              "scheme=fbconnect host=cct.com.essembl.app"
+            ]
+          }
+        ],
+        "kind": "activity",
+        "name": "com.facebook.CustomTabActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": true,
+        "read_permission": null,
+        "who_can_reach": "any_app",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.paywall.view.SuperwallPaywallActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.debug.DebugViewActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.debug.localizations.SWLocalizationActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.debug.SWConsoleActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": false,
+        "exported_attribute": false,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.capacitorjs.plugins.browser.BrowserControllerActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": false,
+        "exported_attribute": false,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.revenuecat.purchases.ui.revenuecatui.activity.PaywallActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": false,
+        "exported_attribute": false,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.revenuecat.purchases.ui.revenuecatui.customercenter.CustomerCenterActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.facebook.FacebookActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "default_not_exported",
+        "exported": false,
+        "exported_attribute": null,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.facebook.CustomTabMainActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": false,
+        "exported_attribute": false,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.customercenter.CustomerCenterActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": false,
+        "exported_attribute": false,
+        "intent_filters": [],
+        "kind": "activity",
+        "name": "com.superwall.sdk.permissions.PermissionRequestActivity",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": false,
+        "read_permission": null,
+        "who_can_reach": "own_app_only",
+        "write_permission": null
+      },
+      {
+        "authorities": null,
+        "disabled_in_manifest": false,
+        "enabled_attribute": null,
+        "export_source": "explicit",
+        "exported": true,
+        "exported_attribute": true,
+        "intent_filters": [
+          {
+            "actions": [
+              "android.intent.action.VIEW"
+            ],
+            "categories": [],
+            "data": []
+          }
+        ],
+        "kind": "activity",
+        "name": "com.onesignal.NotificationOpenedActivityHMS",
+        "permission": null,
+        "permission_from_application": false,
+        "permission_protection_level": null,
+        "reachable_from_outside": true,
+        "read_permission": null,
+        "who_can_reach": "any_app",
+        "write_permission": null
+      }
+    ],
+    "matching": 28,
+    "min_sdk": "32",
+    "package": "com.essembl.app",
+    "path": "/Users/adventnl/Downloads/Essembl/base.apk",
+    "reachable_from_outside": 18,
+    "reachable_with_no_permission": 11,
+    "target_sdk": "36",
+    "total": 69
+  },
+  "summary": "69 component(s) in the manifest: 18 reachable from outside the app, 11 of those with no permission asked.",
+  "confidence": "observed",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "implicit_export_rules",
+      "message": "This app targets SDK 36. With no android:exported value, a component with intent filters is exported below SDK 31 (from 31 on, Android refuses to install such an app), other components aren't, and a provider is exported up to SDK 16 regardless. The rule goes by the app's targetSdk as read here."
+    },
+    {
+      "code": "manifest_only",
+      "message": "This reads the manifest alone: receivers registered while the app runs aren't in it, code can check callers itself, and a declared permission's strength depends on its protection level."
+    },
+    {
+      "code": "disabled_components",
+      "message": "Components the manifest disables are still listed: the app can enable them while it runs."
+    }
+  ],
+  "coverage": {
+    "status": "partial",
+    "examined": 15,
+    "total": 28,
+    "next_offset": 15
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/Users/adventnl/Downloads/Essembl/base.apk"
+    }
+  ],
+  "links": [],
+  "carries_target_content": true
+}

@@ -1,0 +1,54 @@
+{
+  "id": "ev_08396c9864b9f995eb12cdc2f56128ff1523f5953ccb2a673a13cade3edcf156",
+  "subject": {
+    "kind": "apk",
+    "sha256": "b12ab66efa7d196dc842bb2517057d4c4dc4af05633e26c1f27e102174acc8bc",
+    "name": "base.apk"
+  },
+  "operation": "android_flutter_identify",
+  "params": {
+    "path": "/Users/adventnl/Downloads/Essembl/base.apk"
+  },
+  "result": {
+    "abis": [],
+    "candidates_truncated": false,
+    "dart_versions": [],
+    "flutter_detected": false,
+    "preferred_abi": null,
+    "skipped": [],
+    "snapshot_hash": null,
+    "snapshot_hash_candidates": [],
+    "toolchains": []
+  },
+  "summary": "No Flutter libraries (lib/<abi>/libapp.so or libflutter.so) in base.apk.",
+  "confidence": "inferred",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "no_version_table",
+      "message": "Dart and Flutter versions are reported only when a binary states them; snapshot hashes are not mapped to SDK versions."
+    },
+    {
+      "code": "absence_not_proof",
+      "message": "Not finding a library or string here does not prove the app lacks it (it may be downloaded, split or obfuscated)."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 0,
+    "total": 0
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/Users/adventnl/Downloads/Essembl/base.apk"
+    }
+  ],
+  "links": []
+}

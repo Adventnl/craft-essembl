@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.fittingroom.android" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <application android:theme="@style/AppTheme" android:label="Fitting Room"
+        android:icon="@drawable/ic_launcher" android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <provider android:name=".CaptureProvider" android:authorities="com.fittingroom.android.capture"
+            android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>
