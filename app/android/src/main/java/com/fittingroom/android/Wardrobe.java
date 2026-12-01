@@ -25,20 +25,6 @@ import java.util.function.Function;
 final class Wardrobe {
     static final List<String> CATEGORIES = Arrays.asList("Tops", "Bottoms", "Outerwear", "Shoes", "Headwear", "Accessories", "One-pieces", "Intimates");
     static final List<String> OCCASIONS = Arrays.asList("Everyday", "Work", "Evening", "Outdoors");
-    static final List<String> STYLES = Arrays.asList("Minimal", "Classic", "Streetwear", "Soft tailoring", "Vintage", "Sporty");
-    static final List<String> BRANDS = Arrays.asList("Acne Studios", "Adidas", "A.P.C.", "Arket", "ASOS", "Carhartt WIP",
-        "COS", "Everlane", "Ganni", "Levi’s", "Mango", "Massimo Dutti", "New Balance", "Nike", "Patagonia", "Uniqlo", "Zara");
-    static final int[][] VOTE_LOOKS = {{2,3,4}, {1,7,3,4}, {2,8,9,5}, {7,3,4}, {2,3,9,6}, {1,2,8,4}};
-    static final List<Piece> CATALOG = Arrays.asList(
-        sample(1, "Canvas chore jacket", "Outerwear", "Black", "Outdoors", "jacket", "Vintage", "Streetwear"),
-        sample(2, "Ribbed crewneck", "Tops", "Ivory", "Everyday", "sweater", "Minimal", "Classic"),
-        sample(3, "Straight-leg jeans", "Bottoms", "Blue", "Everyday", "jeans", "Classic", "Vintage", "Streetwear"),
-        sample(4, "Suede trainers", "Shoes", "Ivory", "Everyday", "sneakers", "Sporty", "Minimal", "Streetwear"),
-        sample(5, "Leather shoulder bag", "Accessories", "Brown", "Work", "bag", "Classic", "Vintage"),
-        sample(6, "Leather strap watch", "Accessories", "Brown", "Work", "watch", "Classic", "Soft tailoring"),
-        sample(7, "Washed cotton tee", "Tops", "Burgundy", "Everyday", "tee", "Streetwear", "Sporty", "Vintage"),
-        sample(8, "Pleated trousers", "Bottoms", "Beige", "Work", "trousers", "Soft tailoring", "Minimal", "Classic"),
-        sample(9, "Penny loafers", "Shoes", "Brown", "Evening", "loafers", "Classic", "Soft tailoring", "Vintage"));
 
     static final class Piece {
         final String id, name, category, color, occasion, brand, asset, photo;
@@ -84,22 +70,28 @@ final class Wardrobe {
 
         Slot(String id, float x, float y, float w, float h) {
             this.id = id;
-            this.w = limit(w, 8, 90);
-            this.h = limit(h, 8, 90);
+            this.w = limit(w, BoardRules.MIN_PIECE_SIZE, BoardRules.MAX_PIECE_SIZE);
+            this.h = limit(h, BoardRules.MIN_PIECE_SIZE, BoardRules.MAX_PIECE_SIZE);
             this.x = limit(x, this.w / 2, 100 - this.w / 2);
             this.y = limit(y, this.h / 2, 100 - this.h / 2);
         }
 
+        Slot(String id, float[] bounds) {
+            this(id, bounds[0], bounds[1], bounds[2], bounds[3]);
+        }
+
         Slot(JSONObject j) {
-            this(j.optString("id"), (float) j.optDouble("x", 50), (float) j.optDouble("y", 50),
-                (float) j.optDouble("w", 46), (float) j.optDouble("h", 48));
+            this(j.optString("id"), (float) j.optDouble("x", BoardRules.SLOT_DEFAULTS[0]),
+                (float) j.optDouble("y", BoardRules.SLOT_DEFAULTS[1]),
+                (float) j.optDouble("w", BoardRules.SLOT_DEFAULTS[2]),
+                (float) j.optDouble("h", BoardRules.SLOT_DEFAULTS[3]));
         }
 
         Slot move(float x, float y) { return new Slot(id, x, y, w, h); }
         Slot withId(String replacement) { return new Slot(replacement, x, y, w, h); }
 
         Slot scale(float by, float x, float y) {
-            float factor = limit(by, 8 / Math.min(w, h), 90 / Math.max(w, h));
+            float factor = limit(by, BoardRules.MIN_PIECE_SIZE / Math.min(w, h), BoardRules.MAX_PIECE_SIZE / Math.max(w, h));
             return new Slot(id, x, y, w * factor, h * factor);
         }
 
@@ -167,12 +159,12 @@ final class Wardrobe {
             complete = source.complete;
         }
 
-        Profile(JSONObject j) {
+        Profile(JSONObject j, int voteCount) {
             styles.addAll(strings(j.optJSONArray("styles")));
             brands.addAll(strings(j.optJSONArray("brands")));
             occasions.addAll(strings(j.optJSONArray("occasions")));
             JSONObject answers = j.optJSONObject("votes");
-            if (answers != null) for (int i = 0; i < VOTE_LOOKS.length; i++) {
+            if (answers != null) for (int i = 0; i < voteCount; i++) {
                 int vote = answers.optInt(String.valueOf(i));
                 if (vote == -1 || vote == 1) votes.put(i, vote);
             }
@@ -189,6 +181,7 @@ final class Wardrobe {
         String occasion() { return occasions.isEmpty() ? "Everyday" : occasions.iterator().next(); }
     }
 
+    final SampleCatalog samples;
     private final AtomicFile file;
     private boolean readable = true;
     private JSONObject committed;
@@ -199,6 +192,7 @@ final class Wardrobe {
     StyleMemory memory = new StyleMemory();
 
     Wardrobe(Context context) {
+        samples = new SampleCatalog(context.getAssets());
         file = new AtomicFile(new File(context.getFilesDir(), "wardrobe.json"));
         try {
             committed = snapshot();
@@ -245,13 +239,12 @@ final class Wardrobe {
         outfits = decode(j.optJSONArray("outfits"), Outfit::new);
         checks = decode(j.optJSONArray("checks"), Check::new);
         memory = new StyleMemory(j.optJSONArray("styleFeedback"));
-        profile = new Profile(j.optJSONObject("profile") == null ? new JSONObject() : j.optJSONObject("profile"));
+        profile = new Profile(j.optJSONObject("profile") == null ? new JSONObject() : j.optJSONObject("profile"), samples.looks.size());
     }
 
     Piece piece(String id) {
         for (Piece piece : pieces) if (piece.id.equals(id)) return piece;
-        for (Piece piece : CATALOG) if (piece.id.equals(id)) return piece;
-        return null;
+        return samples.piece(id);
     }
 
     void put(Piece piece) {
@@ -281,7 +274,12 @@ final class Wardrobe {
     }
 
     static Slot first(Piece piece) {
-        return rank(piece) == 0 ? new Slot(piece.id, 28, 40, 46, 66) : new Slot(piece.id, 72, 57, 46, 66);
+        return new Slot(piece.id, rank(piece) == 0 ? BoardRules.FIRST_UPPER : BoardRules.FIRST_OTHER);
+    }
+
+    static Slot additional(Piece piece, int offset) {
+        Slot slot = new Slot(piece.id, BoardRules.ADDITIONAL_PIECE);
+        return slot.move(slot.x + offset, slot.y + offset);
     }
 
     static List<Slot> arrange(List<Piece> pieces) {
@@ -292,19 +290,22 @@ final class Wardrobe {
         if (count == 0) return result;
         if (count == 1) { result.add(first(ordered.get(0))); return result; }
         if (count == 2) {
-            result.add(new Slot(ordered.get(0).id, 28, 40, 46, 66));
-            result.add(new Slot(ordered.get(1).id, 72, 57, 46, 66));
+            result.add(new Slot(ordered.get(0).id, BoardRules.FIRST_UPPER));
+            result.add(new Slot(ordered.get(1).id, BoardRules.FIRST_OTHER));
             return result;
         }
-        if (count > 5) {
-            int rows = (count + 2) / 3;
+        if (count > BoardRules.ARRANGEMENT_SLOTS.length) {
+            int columns = BoardRules.GRID_COLUMNS;
+            int rows = (count + columns - 1) / columns;
             for (int i = 0; i < count; i++)
-                result.add(new Slot(ordered.get(i).id, (i % 3 + .5f) * 100 / 3, (i / 3 + .5f) * 100 / rows, 88f / 3, 86f / rows));
+                result.add(new Slot(ordered.get(i).id, (i % columns + .5f) * 100 / columns, (i / columns + .5f) * 100 / rows,
+                    (float) BoardRules.GRID_WIDTH / columns, (float) BoardRules.GRID_HEIGHT / rows));
             return result;
         }
         boolean bottoms = ordered.stream().anyMatch(piece -> rank(piece) == 1);
         boolean clothes = ordered.stream().anyMatch(piece -> rank(piece) < 2);
-        boolean[] free = {true, true, true, true, true};
+        boolean[] free = new boolean[BoardRules.ARRANGEMENT_SLOTS.length];
+        Arrays.fill(free, true);
         int[] assigned = new int[count];
         for (int i = 0; i < count; i++) {
             int role = rank(ordered.get(i));
@@ -322,12 +323,10 @@ final class Wardrobe {
             assigned[i] = preferred;
             free[preferred] = false;
         }
-        float[][] boxes = {{28,31,48,52}, {72,53,46,65}, {28,80,38,30}, {74,19,32,30}, {45,57,25,23}};
         for (int i = 0; i < count; i++) {
             Piece piece = ordered.get(i);
-            float[] box = boxes[assigned[i]];
             boolean shifted = assigned[i] == 1 && rank(piece) == 1 && !free[3];
-            result.add(new Slot(piece.id, box[0], shifted ? 64 : box[1], box[2], shifted ? 58 : box[3]));
+            result.add(new Slot(piece.id, shifted ? BoardRules.LAYERED_BOTTOM : BoardRules.ARRANGEMENT_SLOTS[assigned[i]]));
         }
         return result;
     }
@@ -339,10 +338,6 @@ final class Wardrobe {
             case "Shoes": return 2;
             default: return 3;
         }
-    }
-
-    private static Piece sample(int id, String name, String category, String color, String occasion, String asset, String... tags) {
-        return new Piece("sample-" + id, name, category, color, occasion, "", asset, "", Arrays.asList(tags), true, false);
     }
 
     private static <T> List<T> decode(JSONArray array, Function<JSONObject, T> mapper) {

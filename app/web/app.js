@@ -5,62 +5,10 @@ const main = $("#main");
 const sheet = $("#sheet");
 const native = window.webkit?.messageHandlers?.wardrobe;
 const hasStylist = Boolean(native || globalThis.LanguageModel);
-const icons = {
-  logo: '<path d="M4 21V8l8-5 8 5v13M8 21V9l4 3 4-3v12M3 21h18"/>',
-  home: '<path d="m3 11 9-7 9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  hanger: '<path d="M9 8a3 3 0 1 1 5 2l-2 2 8 4a2 2 0 0 1-1 4H5a2 2 0 0 1-1-4l8-4"/>',
-  studio: '<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M7.5 15.5l3-4 3 3 2-2 2 3M8 8h.01"/>',
-  shop: '<path d="M5 8h14l1.5 12h-17zM9 10V7a3 3 0 0 1 6 0v3"/>',
-  profile: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="2.5"/><path d="M6 18c1-2.6 3-4 6-4s5 1.4 6 4"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
-  camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="12.5" r="3"/>',
-  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',
-  sparkle: '<path d="m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3Z"/>',
-  heart: '<path d="M20 5.5a4.6 4.6 0 0 0-6.5 0L12 7l-1.5-1.5a4.6 4.6 0 0 0-6.5 6.5l8 8 8-8a4.6 4.6 0 0 0 0-6.5Z"/>',
-  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
-  back: '<path d="m14 6-6 6 6 6"/>',
-  check: '<path d="m5 12 4 4 10-10"/>',
-  edit: '<path d="M4 16v4h4L20 8l-4-4L4 16ZM14 6l4 4"/>',
-  undo: '<path d="m8 6-4 4 4 4M4 10h10a5 5 0 0 1 0 10h-3"/>',
-  redo: '<path d="m16 6 4 4-4 4m4-4H10a5 5 0 0 0 0 10h3"/>',
-};
-const icon = name => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
-const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-const attr = value => `data-value="${esc(value)}"`;
 const newId = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
-const clean = (value, length) => String(value ?? "").trim().replace(/\s+/g, " ").slice(0, length);
 const item = id => state.pieces.find(piece => piece.id === String(id)) || catalog.find(piece => piece.id === String(id));
-const btn = (name, label, glyph, options = {}) => {
-  const { css = "action", value, pressed, disabled, title } = options;
-  return `<button type="button" class="${css}" data-act="${name}" ${value !== undefined ? attr(value) : ""}
-      ${pressed !== undefined ? `aria-pressed="${Boolean(pressed)}"` : ""} ${disabled ? "disabled" : ""}
-      ${title ? `aria-label="${esc(title)}" title="${esc(title)}"` : ""}>${glyph ? icon(glyph) : ""}${esc(label)}</button>`;
-};
-const pill = (name, label, value, pressed) => btn(name, label, "", { css: "chip", value, pressed });
-const primary = (name, label, glyph, options = {}) => btn(name, label, glyph, { css: "action primary", ...options });
-const round = (name, title, glyph, options = {}) => btn(name, "", glyph, { css: "circle", title, ...options });
-const entry = (name, label, detail, glyph, value) =>
-  `<button type="button" class="editorial-link" data-act="${name}" ${value === undefined ? "" : attr(value)}>
-    <span class="tile-icon">${icon(glyph)}</span><span><strong>${esc(label)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}</span>${icon("arrow")}</button>`;
-const heading = (title, extra = "") => `<div class="page-head"><h1>${esc(title)}</h1>${extra}</div>`;
-const empty = (title, detail, action = "") => `<div class="empty">${icon("hanger")}<h2>${esc(title)}</h2><p>${esc(detail)}</p>${action}</div>`;
-const search = (label, id, value = "") => `<label class="search">${icon("search")}<input type="search" id="${id}" aria-label="${esc(label)}" placeholder="${esc(label)}" value="${esc(value)}" autocomplete="off"></label>`;
-const safePhoto = source => /^pieces\/[a-z]+\.webp$|^data:image\/(?:jpeg|png|webp);base64,[\w+/=]+$/.test(source || "") ? source : "";
-const photo = (piece, alt = false) => {
-  const source = safePhoto(piece?.photo);
-  return source ? `<img alt="${alt ? esc(piece.name) : ""}" draggable="false" class="${source.startsWith("pieces/") ? "sample" : "user-photo"}" src="${source}">` : `<span class="garment-placeholder">${icon("hanger")}</span>`;
-};
-function look(pieces) {
-  const available = pieces.filter(Boolean);
-  return `<div class="look" data-count="${available.length}">${available.map(piece => `<span class="look-piece">${photo(piece)}</span>`).join("")}</div>`;
-}
-const validOption = (value, options, fallback) => Object.hasOwn(options, value) ? value : fallback;
-const fields = (options, selected) => Object.entries(options).map(([id, label]) => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
-const select = (name, label, options, selected) => `<label class="field">${esc(label)}<select name="${name}">${fields(options, selected)}</select></label>`;
-const freshProfile = () => ({ styles: [], brands: [], occasions: [], votes: {}, complete: false });
-let state = { pieces: structuredClone(catalog), outfits: [], checks: [], folders: [], profile: freshProfile() };
+const store = new WardrobeStore(native);
+let state;
 let saveQueue = Promise.resolve();
 let savingCount = 0;
 let page = "today";
@@ -89,61 +37,6 @@ let loadingImage = 0;
 let statusTimer;
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(new Date());
 
-function database() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("Fitting Room", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("wardrobe");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function browserStore(key, value) {
-  const db = await database();
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction("wardrobe", value === undefined ? "readonly" : "readwrite");
-      const store = tx.objectStore("wardrobe");
-      const request = value === undefined ? store.get(key) : store.put(value, key);
-      tx.oncomplete = () => resolve(request.result);
-      tx.onerror = tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
-function normalize(saved) {
-  if (saved == null) return state;
-  if (!Array.isArray(saved.pieces)) throw new Error("Missing wardrobe pieces");
-  return {
-    pieces: saved.pieces.filter(piece => piece && piece.id != null).map(piece => ({
-      ...piece, id: String(piece.id), photo: safePhoto(piece.photo),
-      name: clean(piece.name, 60), category: validOption(piece.category, categories, "Top"),
-      color: validOption(piece.color, colors, "Chalk"), occasion: validOption(piece.occasion, occasions, "Everyday"),
-      tags: Array.isArray(piece.tags) ? piece.tags.filter(tag => Object.hasOwn(styles, tag)) : [],
-    })),
-    outfits: (Array.isArray(saved.outfits) ? saved.outfits : []).filter(outfit => Array.isArray(outfit?.layout)).map(outfit => ({
-      ...outfit, id: String(outfit.id), name: clean(outfit.name, 60),
-      occasion: validOption(outfit.occasion, occasions, "Everyday"),
-      layout: outfit.layout.filter(slot => slot && (slot.id ?? slot.piece) != null).slice(0, 14).map(slot => keepInside({
-        id: String(slot.id ?? slot.piece), x: slot.x, y: slot.y, w: slot.w ?? slot.width, h: slot.h ?? slot.height,
-      })),
-    })),
-    checks: (Array.isArray(saved.checks) ? saved.checks : []).filter(check => check?.id != null).map(check => ({
-      ...check, id: String(check.id), photo: safePhoto(check.photo),
-    })),
-    folders: Array.isArray(saved.folders) ? saved.folders : [],
-    profile: {
-      styles: Array.isArray(saved.profile?.styles) ? saved.profile.styles.filter(style => Object.hasOwn(styles, style)) : [],
-      brands: Array.isArray(saved.profile?.brands) ? saved.profile.brands.map(brand => clean(brand, 40)).filter(Boolean) : [],
-      occasions: Array.isArray(saved.profile?.occasions) ? saved.profile.occasions.filter(occasion => Object.hasOwn(occasions, occasion)) : [],
-      votes: saved.profile?.votes && typeof saved.profile.votes === "object" ? saved.profile.votes : {},
-      complete: saved.profile?.complete === true,
-    },
-  };
-}
-
 let canSave = true;
 async function change(update, message) {
   if (!canSave) {
@@ -154,11 +47,7 @@ async function change(update, message) {
   const work = saveQueue.then(async () => {
     const next = structuredClone(state);
     update(next);
-    if (native) {
-      await native.postMessage({ kind: "save", state: next });
-    } else {
-      await browserStore("state", next);
-    }
+    await store.write(next);
     state = next;
     if (message) announce(message);
     return true;
@@ -185,9 +74,15 @@ function announce(message) {
 
 function render() {
   finishNudge();
-  const views = { today: todayView, wardrobe: wardrobeView, studio: studioView, shop: shopView, setup: setupView };
+  const views = {
+    today: () => todayView(dailyLook(), state, dateLabel),
+    wardrobe: () => wardrobeView(state, wardrobeTab, category, query, item),
+    studio: () => studioView(draft, item),
+    shop: () => shopView(shopCategory, shopQuery),
+    setup: () => setupView(setupStep, setupProfile, setupIndex, setupBasics, brandQuery, item),
+  };
   $("#header").innerHTML = page === "setup"
-    ? `${round("setup-back", setupStep === 0 ? "Close style profile" : "Previous step", "back")}<span class="wordmark">Style profile</span><span class="date">${setupStep + 1} / 4</span>`
+    ? `${round("setup-back", setupStep === 0 ? "Close style profile" : "Previous step", "back")}<span class="wordmark">Style profile</span><span class="date">${setupStep + 1} / ${profileSteps.length}</span>`
     : `<span class="wordmark">${icon("logo")} Fitting Room</span>${round("setup", "Style profile", "profile")}`;
   $("#nav").hidden = page === "setup";
   $("#nav").innerHTML = [["today", "Today", "home"], ["wardrobe", "Wardrobe", "hanger"], ["studio", "Studio", "studio"], ["shop", "Shop", "shop"]]
@@ -204,166 +99,9 @@ function go(next) {
   window.scrollTo(0, 0);
 }
 
-function todayView() {
-  const occasion = state.profile.occasions[0] || "Everyday";
-  const pieces = styleIdeas(state.pieces, state.profile, occasion, "Cool", "")[0] || [];
-  const isSample = pieces.length && pieces.every(piece => piece.sample);
-  const title = isSample && !state.profile.complete ? "Denim & soft layers" : labelForLook(pieces, occasion);
-  const saved = state.outfits.some(outfit => sameIds(outfit.layout, pieces.map(piece => piece.id)));
-  const isOutfit = pieces.length >= 2;
-  return heading("Today", `<span class="date">${esc(dateLabel)}</span>`) + `<div class="today-grid">
-    ${isOutfit ? `<section class="outfit-feature" aria-label="Today’s outfit">
-      <div class="feature-image">${look(pieces)}
-        ${round("favorite-look", saved ? "Remove saved outfit" : "Save outfit", "heart", { pressed: saved })}
-      </div>
-      <div class="feature-info"><h2>${esc(title)}</h2><p>${isSample ? "Sample outfit" : occasions[occasion]} · ${pieces.length} pieces</p>
-        <div class="button-row">${primary("today-look", "Open in Studio", "arrow")}${btn("ideas", "More looks", "sparkle", { css: "bare" })}</div>
-      </div>
-    </section>` : `<section class="feature-callout"><h2>Build your daily look</h2><p>Add a few pieces you wear often to get ideas from your wardrobe.</p>${primary("add", "Add clothes", "camera")}</section>`}
-    <section class="tools-column" aria-label="Style tools">
-      ${entry("add", "Add clothes", "Take a photo or pick one from your library", "camera")}
-      ${entry("capture", "Check my outfit", "Get a second opinion from a photo", "image", "check")}
-      ${entry("setup", state.profile.complete ? "Edit style profile" : "Find your style", state.profile.complete ? "Your styles, brands, and preferences" : "Choose the looks you’d actually wear", "sparkle")}
-      ${entry("new-board", "Make an outfit", "", "studio")}
-    </section></div>`;
-}
-
-function sameIds(layout, ids) {
-  return layout.length === ids.length && ids.every(id => layout.some(slot => slot.id === id));
-}
-
-function product(piece, action, selected) {
-  return `<button type="button" class="product" data-act="${action}" ${attr(piece.id)} ${selected == null ? "" : `aria-pressed="${selected}"`}>
-    <span class="product-image">${photo(piece)}${selected ? `<span class="selected-mark">${icon("check")}</span>` : ""}</span>
-    <span><strong>${esc(piece.name)}</strong><small>${esc(piece.brand || colors[piece.color])}</small></span>
-  </button>`;
-}
-
-function categoryFilters(action, current) {
-  return `<div class="chips scroll" aria-label="Categories">
-    ${[["All", "All"], ...Object.entries(categories)].map(([key, label]) => pill(action, label, key, current === key)).join("")}
-  </div>`;
-}
-
-function collectionGrid() {
-  const term = query.trim().toLowerCase();
-  const matching = state.pieces.filter(piece => (category === "All" || piece.category === category)
-    && [piece.name, piece.brand, colors[piece.color], categories[piece.category]].some(value => value?.toLowerCase().includes(term)));
-  if (!matching.length) return empty(state.pieces.length ? "No matching pieces" : "Start your wardrobe",
-    state.pieces.length ? "Try another name or category." : "Take a photo of something you wear often.", state.pieces.length ? "" : primary("add", "Add clothes", "camera"));
-  return `<div class="grid">${matching.map(piece => product(piece, "piece")).join("")}</div>`;
-}
-
-function wardrobeView() {
-  const names = { pieces: "Pieces", outfits: "Outfits", checks: "Checks" };
-  return heading("Wardrobe", round("add", "Add clothes", "plus", { css: "circle primary" }))
-    + `<div class="tabs" aria-label="Wardrobe sections">${Object.keys(names).map(key =>
-      `<button type="button" data-act="wardrobe-tab" ${attr(key)} aria-pressed="${key === wardrobeTab}">${names[key]} <small>${state[key].length}</small></button>`).join("")}</div>`
-    + (wardrobeTab === "pieces" ? search("Search your wardrobe", "wardrobe-search", query)
-      + categoryFilters("category", category) + `<div id="collection" style="margin-top:12px">${collectionGrid()}</div>`
-    : wardrobeTab === "outfits" ? (state.outfits.length
-      ? `<div class="grid outfit-list">${state.outfits.map(outfit => `<button type="button" class="product" data-act="outfit" ${attr(outfit.id)}>
-        <span class="product-image">${look(outfit.layout.map(slot => item(slot.id)))}</span><span><strong>${esc(outfit.name)}</strong><small>${occasions[outfit.occasion]}</small></span></button>`).join("")}</div>`
-      : empty("No saved outfits yet", "Save a look from Today or build one in Studio.", primary("new-board", "Make an outfit", "studio")))
-    : (state.checks.length ? `<div class="grid outfit-list">${state.checks.map(check => `<button type="button" class="product" data-act="saved-check" ${attr(check.id)}>
-        <span class="product-image">${photo({ photo: check.photo })}</span><span><strong>${esc(check.name)}</strong></span></button>`).join("")}</div>`
-      : empty("No outfit checks yet", "Take a photo to get feedback on a look.", primary("capture", "Check an outfit", "camera", { value: "check" }))));
-}
-
-function studioView() {
-  if (draft) return boardView();
-  const example = [0, 1, 2, 3].map(index => catalog[index]);
-  return heading("Studio") + `<div class="sheet-panel studio-hero"><div><h2>Check your outfit</h2>
-    <p>Take a full-length photo for styling feedback.</p>${btn("capture", "Take a photo", "camera", { value: "check" })}</div>
-    <div class="shot">${look(example)}</div></div>
-    <div class="sheet-panel"><h2>Make an outfit</h2><p>Lay out your own pieces or let the stylist suggest a look.</p><div class="button-row">
-      ${primary("ideas", "Outfit ideas", "sparkle")}${btn("new-board", "Pick pieces", "plus")}</div></div>`;
-}
-
-function boardView() {
-  const active = draft.layout.find(slot => slot.id === draft.selected);
-  return heading("Studio", round("close-board", "Close outfit board", "close")) + `<div class="stack">
-    <div class="board-toolbar">
-      ${btn("undo", "", "undo", { title: "Undo", disabled: !draft.undo.length })}
-      ${btn("redo", "", "redo", { title: "Redo", disabled: !draft.redo.length })}
-      ${btn("arrange", "Arrange", "", { disabled: !draft.layout.length })}
-      ${primary("save-outfit", "Save", "", { disabled: !draft.layout.length })}</div>
-    <div id="board" class="board" aria-label="Outfit canvas">${draft.layout.map(slot => {
-      const piece = item(slot.id);
-      return piece ? `<button type="button" class="slot" aria-label="${esc(piece.name)}" aria-pressed="${draft.selected === slot.id}" ${attr(slot.id)}
-         style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${photo(piece)}</button>` : "";
-    }).join("") || "<p>Add pieces to start your outfit.</p>"}</div>
-    <div class="board-tools">${btn("picker", "Add pieces", "plus")}${btn("ideas", "Outfit ideas", "sparkle")}</div>
-    ${active ? `<div class="button-row" aria-label="Selected piece">
-      ${btn("resize", "Smaller", "", { value: ".9" })}${btn("resize", "Larger", "", { value: "1.1" })}
-      ${btn("swap", "Swap", "")}${btn("remove-slot", "Remove", "")}</div>` : ""}
-    <label class="field">Outfit name<input id="outfit-name" maxlength="60" value="${esc(draft.name)}" placeholder="Untitled outfit"></label>
-    ${select("studio-occasion", "Occasion", occasions, draft.occasion)}
-    ${draft.savedId ? btn("delete-outfit", "Delete outfit", "", { css: "bare" }) : ""}
-  </div>`;
-}
-
-function shopResults() {
-  const term = shopQuery.toLowerCase().trim();
-  const results = catalog.filter(piece => (shopCategory === "All" || piece.category === shopCategory)
-      && [piece.name, categories[piece.category], colors[piece.color]].some(value => value.toLowerCase().includes(term)));
-  return results.length ? `<div class="grid">${results.map(piece => product(piece, "shop-piece")).join("")}</div>`
-    : empty("No matching pieces", "Try another name or category.");
-}
-
-function shopView() {
-  return heading("Shop") + search("Search the sample collection", "shop-search", shopQuery)
-    + `<div class="shop-tools">${entry("missing", "What’s missing?", "See which pieces could round out your wardrobe", "sparkle")}
-    ${entry("capture", "Find similar from a photo", "Match a photo to the sample collection", "camera", "find")}</div>`
-    + "<h2 class='section-title'>Sample collection</h2>" + categoryFilters("shop-category", shopCategory)
-    + `<div id="shop-results" style="margin-top:12px">${shopResults()}</div>`;
-}
-
-function setupView() {
-  const labels = ["What styles do you like?", "Which brands do you wear?", "Would you wear this?", "Select your basics"];
-  const details = ["Pick a few styles you’d like to see in your outfit ideas.", "Pick any favorites. You can change them any time.",
-    "Your answers help rank future outfit ideas.", "Add pieces you already own, or use your own photos later."];
-  const current = tasteLooks[setupIndex];
-  let content;
-  switch (setupStep) {
-    case 0:
-      content = `<div class="style-options">${Object.entries(styles).map(([key, description]) =>
-        `<button type="button" class="style-option" data-act="style" ${attr(key)} aria-pressed="${setupProfile.styles.includes(key)}"><strong>${esc(key)}</strong><small>${esc(description)}</small></button>`).join("")}</div>
-        <h2 class="section-title">Dress for</h2><div class="chips">${Object.entries(occasions).map(([key, label]) =>
-          pill("occasion", label, key, setupProfile.occasions.includes(key))).join("")}</div>`;
-      break;
-    case 1:
-      content = search("Search brands", "brand-search", brandQuery) + `<div id="brands" class="brand-results">${brandOptions()}</div>`;
-      break;
-    case 2:
-      content = `<p class="date" style="text-align:left;margin-bottom:8px">${setupIndex + 1} of ${tasteLooks.length}</p>
-        <figure class="swipe-card">${look(current.ids.map(item))}<figcaption>${esc(current.name)}</figcaption></figure>
-        <div class="swipe-actions">${btn("vote", "Pass", "close", { value: -1 })}${primary("vote", "I’d wear it", "check", { value: 1 })}</div>`;
-      break;
-    case 3:
-      content = `<div class="grid">${catalog.map(piece => product(piece, "basic", setupBasics.has(piece.id))).join("")}</div>`;
-      break;
-  }
-  return `<div class="setup"><div class="steps" role="progressbar" aria-label="Style profile progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${setupStep + 1}"><span style="width:${(setupStep + 1) * 25}%"></span></div>
-    <h1>${labels[setupStep]}</h1><p>${details[setupStep]}</p>
-    <div class="setup-body">${content}</div>
-    ${setupStep === 2 ? btn("setup-next", "Continue to basics", "", { css: "bare" })
-      : primary("setup-next", setupStep === 3 ? "Save style profile" : "Continue", "", { css: "action primary block" })}
-    ${setupStep < 2 ? btn("setup-next", "Skip for now", "", { css: "bare" }) : ""}
-  </div>`;
-}
-
-function brandOptions() {
-  const term = brandQuery.trim().toLowerCase();
-  const choices = [...new Set([...brands, ...setupProfile.brands])].filter(brand => brand.toLowerCase().includes(term));
-  if (!choices.length && term) return btn("brand", `Add ${clean(brandQuery, 40)}`, "plus", { value: clean(brandQuery, 40) });
-  return `<div class="chips">${choices.map(brand => pill("brand", brand, brand, setupProfile.brands.includes(brand))).join("")}</div>`;
-}
-
 function show(type, title, content) {
   sheetType = type;
-  sheet.innerHTML = `<div class="dialog-head"><h2 id="sheet-title">${esc(title)}</h2>${round("dismiss", "Close", "close")}</div>
-    <p class="error" role="alert" hidden></p>${content}`;
+  sheet.innerHTML = dialogContent(title, content);
   if (!sheet.open) sheet.showModal();
 }
 
@@ -484,11 +222,11 @@ async function usePhoto(source, filename) {
 function pieceForm(piece = {}) {
   photoDraft = piece;
   show("piece-form", piece.id ? "Edit piece" : "Review your piece", `<form id="piece-form" class="stack">
-    ${piece.photo ? `<div class="panel-photo">${photo(piece)}</div>` : ""}
-    <label class="field">Name<input name="name" required maxlength="60" value="${esc(piece.name)}" placeholder="e.g. Blue linen shirt"></label>
+    ${piece.photo ? panelPhoto(piece) : ""}
+    <label class="field">Name<input name="name" required maxlength="${PIECE_NAME_LIMIT}" value="${esc(piece.name)}" placeholder="e.g. Blue linen shirt"></label>
     ${select("category", "Category", { "": "Choose a category", ...categories }, piece.category || "")}
     ${select("color", "Color", colors, piece.color || "Chalk")}
-    <label class="field">Brand (optional)<input name="brand" maxlength="40" value="${esc(piece.brand)}" list="favorite-brands">
+    <label class="field">Brand (optional)<input name="brand" maxlength="${BRAND_NAME_LIMIT}" value="${esc(piece.brand)}" list="favorite-brands">
        <datalist id="favorite-brands">${state.profile.brands.map(brand => `<option value="${esc(brand)}"></option>`).join("")}</datalist>
     </label>
     ${select("occasion", "Occasion", occasions, piece.occasion || "Everyday")}
@@ -497,7 +235,7 @@ function pieceForm(piece = {}) {
 
 function pieceDetail(piece, shop = false) {
   if (!piece) return;
-  show("piece-detail", piece.name, `<div class="stack"><div class="panel-photo">${photo(piece, true)}</div>
+  show("piece-detail", piece.name, `<div class="stack">${panelPhoto(piece, true)}
     <p>${esc([colors[piece.color], categories[piece.category], piece.brand, piece.sample ? "Sample piece" : ""].filter(Boolean).join(" · "))}</p>
     ${shop ? primary("add-sample", "Add to my wardrobe", "plus", { value: piece.id })
       : `<div class="button-row">${primary("style-piece", "Style this piece", "sparkle", { value: piece.id })}
@@ -518,7 +256,7 @@ function checkPhoto(value) {
 }
 
 function showCheck(value, saved) {
-  show("check-result", "Outfit check", `<div class="stack"><div class="panel-photo">${photo(value, true)}</div>
+  show("check-result", "Outfit check", `<div class="stack">${panelPhoto(value, true)}
     <p>${esc(value.summary)}</p>${saved ? "" : `<p id="ai-tip" hidden></p><div class="button-row">
     ${primary("save-check", "Save check", "check")}${hasStylist ? btn("check-advice", "Ask stylist", "sparkle") : ""}</div>`}</div>`);
 }
@@ -531,7 +269,7 @@ function findPhoto(value) {
     .slice(0, 3);
   show("photo-results", "Similar pieces", `<div class="stack">
     <p>${results.length ? "Closest matches in the sample collection." : "No similar pieces in the sample collection. Try a clear photo of one item."}</p>
-    ${results.length ? `<div class="grid">${results.map(({ piece }) => product(piece, "shop-piece")).join("")}</div>`
+    ${results.length ? productGrid(results.map(({ piece }) => piece), "shop-piece")
       : btn("capture", "Try another photo", "camera", { value: "find" })}
     </div>`);
 }
@@ -585,63 +323,42 @@ async function requestAdvice(button, prompt, fallback) {
   }
 }
 
-function daily() {
+function dailyLook() {
   const occasion = state.profile.occasions[0] || "Everyday";
   const pieces = styleIdeas(state.pieces, state.profile, occasion, "Cool", "")[0] || [];
-  return { name: pieces.every(piece => piece.sample) && !state.profile.complete ? "Denim & soft layers" : labelForLook(pieces, occasion),
-    occasion, layout: arrangement(pieces.map(piece => piece.id), item) };
+  const isSample = pieces.every(piece => piece.sample);
+  const name = isSample && !state.profile.complete ? "Denim & soft layers" : labelForLook(pieces, occasion);
+  return { name, occasion, pieces, isSample };
 }
 
-function keepInside(slot) {
-  const clamp = (value, min, max, fallback) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : fallback));
-  const w = clamp(slot.w, 8, 90, 46);
-  const h = clamp(slot.h, 8, 90, 48);
-  return { id: slot.id, w, h, x: clamp(slot.x, w / 2, 100 - w / 2, 50), y: clamp(slot.y, h / 2, 100 - h / 2, 50) };
+function daily() {
+  const { name, occasion, pieces } = dailyLook();
+  return { name, occasion, layout: arrangement(pieces.map(piece => piece.id), item) };
 }
 
 function openBoard(outfit = {}, savedId) {
   finishNudge();
-  draft = { name: outfit.name || "", occasion: outfit.occasion || "Everyday", layout: structuredClone(outfit.layout || []),
-    savedId, selected: undefined, undo: [], redo: [], dirty: false };
+  draft = new OutfitDraft(outfit, savedId, "Everyday");
   go("studio");
-}
-
-function remember(before) {
-  const unchanged = before.length === draft.layout.length && before.every((slot, i) => {
-    const other = draft.layout[i];
-    return slot.id === other.id && ["x", "y", "w", "h"].every(key => Math.round(slot[key] * 10) === Math.round(other[key] * 10));
-  });
-  if (unchanged) return;
-  draft.undo.push(before);
-  if (draft.undo.length > 40) draft.undo.shift();
-  draft.redo = [];
-  draft.dirty = true;
 }
 
 function editBoard(edit) {
   finishNudge();
   const before = structuredClone(draft.layout);
   edit();
-  remember(before);
+  draft.remember(before);
   render();
 }
 
 function history(redo) {
   finishNudge();
-  const from = redo ? draft.redo : draft.undo;
-  const to = redo ? draft.undo : draft.redo;
-  if (!from.length) return;
-  to.push(draft.layout);
-  draft.layout = from.pop();
-  draft.dirty = true;
-  draft.selected = undefined;
-  render();
+  if (draft.restore(redo)) render();
 }
 
 function showPicker(swap) {
   const choices = state.pieces.filter(piece => !draft.layout.some(slot => slot.id === piece.id));
   show("picker", swap ? "Choose a replacement" : "Add pieces", `<div class="stack">
-    ${choices.length ? `<div class="grid">${choices.map(piece => product(piece, swap ? "swap-pick" : "pick")).join("")}</div>`
+    ${choices.length ? productGrid(choices, swap ? "swap-pick" : "pick")
       : `<p>All wardrobe pieces are on this board.</p>${primary("add", "Add clothes", "camera")}`}</div>`);
 }
 
@@ -656,7 +373,7 @@ function toggle(list, value) {
 }
 
 async function advanceSetup() {
-  if (setupStep < 3) {
+  if (setupStep < profileSteps.length - 1) {
     ++setupStep;
     render();
     window.scrollTo(0, 0);
@@ -694,7 +411,7 @@ const actions = {
   brand: value => {
     if (!value) return;
     setupProfile.brands = toggle(setupProfile.brands, value);
-    $("#brands").innerHTML = brandOptions();
+    $("#brands").innerHTML = brandOptions(setupProfile, brandQuery);
   },
   vote: value => {
     setupProfile.votes[setupIndex] = Number(value);
@@ -807,7 +524,7 @@ const actions = {
   "save-outfit": async () => {
     if (savingCount || !draft.layout.length) return;
     const id = draft.savedId || newId();
-    const outfit = { id, name: clean(draft.name, 60) || "Untitled outfit", occasion: draft.occasion, layout: structuredClone(draft.layout) };
+    const outfit = { id, name: clean(draft.name, boardRules.outfit_name_limit) || "Untitled outfit", occasion: draft.occasion, layout: structuredClone(draft.layout) };
     const originalDraft = draft;
     if (await change(next => {
       const index = next.outfits.findIndex(entry => entry.id === id);
@@ -816,7 +533,7 @@ const actions = {
     }, "Outfit saved") && draft === originalDraft) {
       draft.savedId = id;
       if (JSON.stringify(draft.layout) === JSON.stringify(outfit.layout) &&
-          (!draft.name || clean(draft.name, 60) === outfit.name) && draft.occasion === outfit.occasion) {
+          (!draft.name || clean(draft.name, boardRules.outfit_name_limit) === outfit.name) && draft.occasion === outfit.occasion) {
         draft.name = outfit.name;
         draft.dirty = false;
       }
@@ -834,18 +551,16 @@ const actions = {
     }
   },
   picker: () => {
-    if (draft.layout.length >= 14) { announce("Remove or swap a piece before adding more."); return; }
+    if (draft.full) { announce("Remove or swap a piece before adding more."); return; }
     showPicker(false);
   },
   swap: () => showPicker(true),
   pick: value => {
-    if (draft.layout.length >= 14 || draft.layout.some(slot => slot.id === value)) return;
-    editBoard(() => {
-      const coords = draft.layout.length ? [48, 48, 38, 42] : firstPlacement(item(value));
-      draft.layout.push(placement(value, coords));
-      draft.selected = value;
-    });
-    if (draft.layout.length < 14) showPicker(false);
+    if (draft.full || draft.layout.some(slot => slot.id === value)) return;
+    const piece = item(value);
+    if (!piece) return;
+    editBoard(() => draft.add(piece));
+    if (!draft.full) showPicker(false);
     else sheet.close();
   },
   "swap-pick": value => {
@@ -865,8 +580,7 @@ const actions = {
   resize: value => editBoard(() => {
     draft.layout = draft.layout.map(slot => {
       if (slot.id !== draft.selected) return slot;
-      const scale = Math.max(8 / Math.min(slot.w, slot.h), Math.min(90 / Math.max(slot.w, slot.h), Number(value)));
-      return keepInside({ ...slot, w: slot.w * scale, h: slot.h * scale });
+      return scaleSlot(slot, Number(value));
     });
   }),
   ideas: () => {
@@ -916,9 +630,9 @@ document.addEventListener("click", event => {
 
 document.addEventListener("input", event => {
   switch (event.target.id) {
-    case "wardrobe-search": query = event.target.value; $("#collection").innerHTML = collectionGrid(); break;
-    case "shop-search": shopQuery = event.target.value; $("#shop-results").innerHTML = shopResults(); break;
-    case "brand-search": brandQuery = event.target.value; $("#brands").innerHTML = brandOptions(); break;
+    case "wardrobe-search": query = event.target.value; $("#collection").innerHTML = collectionGrid(state.pieces, category, query); break;
+    case "shop-search": shopQuery = event.target.value; $("#shop-results").innerHTML = shopResults(shopCategory, shopQuery); break;
+    case "brand-search": brandQuery = event.target.value; $("#brands").innerHTML = brandOptions(setupProfile, brandQuery); break;
     case "outfit-name": draft.name = event.target.value; draft.dirty = true; break;
   }
 });
@@ -947,13 +661,13 @@ document.addEventListener("submit", async event => {
     event.preventDefault();
     if (savingCount) return;
     const data = new FormData(form);
-    const name = clean(data.get("name"), 60);
+    const name = clean(data.get("name"), PIECE_NAME_LIMIT);
     const category = data.get("category");
     if (!name || !category) { sheetError("Enter a name and choose a category."); return; }
     const piece = {
       ...photoDraft, id: photoDraft.id || newId(), sample: photoDraft.sample || false,
       favorite: photoDraft.favorite || false, name, category, color: data.get("color"),
-      brand: clean(data.get("brand"), 40), occasion: data.get("occasion"),
+      brand: clean(data.get("brand"), BRAND_NAME_LIMIT), occasion: data.get("occasion"),
     };
     const editing = Boolean(photoDraft.id);
     if (await change(next => {
@@ -1007,7 +721,7 @@ function finishDrag(event) {
     const moved = draft.layout.find(slot => slot.id === drag.start.id);
     const changed = moved.x !== drag.start.x || moved.y !== drag.start.y;
     draft.selected = changed || draft.selected !== drag.start.id ? drag.start.id : undefined;
-    remember(drag.before);
+    draft.remember(drag.before);
   }
   const id = drag.start.id;
   drag = undefined;
@@ -1033,7 +747,7 @@ main.addEventListener("click", event => {
 const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 function finishNudge() {
   if (!nudge) return;
-  remember(nudge);
+  draft.remember(nudge);
   nudge = undefined;
   const undoButton = $('[data-act="undo"]');
   const redoButton = $('[data-act="redo"]');
@@ -1049,7 +763,7 @@ main.addEventListener("keydown", event => {
     event.preventDefault();
     const index = draft.layout.findIndex(slot => slot.id === node.dataset.value);
     const slot = draft.layout[index];
-    const size = event.shiftKey ? 5 : 1;
+    const size = event.shiftKey ? boardRules.shift_nudge_step : boardRules.nudge_step;
     if (!nudge) nudge = structuredClone(draft.layout);
     const moved = keepInside({ ...slot, x: slot.x + direction[0] * size, y: slot.y + direction[1] * size });
     draft.layout[index] = moved;
@@ -1080,10 +794,26 @@ main.addEventListener("focusout", event => {
   if (event.target.matches(".slot")) finishNudge();
 });
 
+async function loadAppData(name) {
+  if (native) return native.postMessage({ kind: name });
+  const response = await fetch(`${name}.json`, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`Could not load ${name}`);
+  return response.json();
+}
+
 async function start() {
   try {
-    const saved = await (native ? native.postMessage({ kind: "load" }) : browserStore("state"));
-    state = normalize(saved);
+    const [rules, samples] = await Promise.all([loadAppData("board-rules"), loadAppData("sample-catalog")]);
+    setBoardRules(rules);
+    setSampleCatalog(samples);
+    state = freshWardrobe();
+  } catch {
+    canSave = false;
+    main.innerHTML = empty("Couldn’t open Fitting Room", "Reload the app to try again.");
+    return;
+  }
+  try {
+    state = await store.read();
   } catch {
     canSave = false;
     announce("Couldn’t open your wardrobe. Reload the app before making changes.");

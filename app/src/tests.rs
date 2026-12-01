@@ -117,7 +117,7 @@ fn board_rejects_duplicates_and_can_swap_at_capacity() {
     let closet = Closet::demo();
     let mut item = closet.get(1).unwrap().clone();
     let mut editor = Editor::default();
-    for id in 1..=model::BOARD_PIECE_LIMIT as u64 {
+    for id in 1..=RULES.piece_limit as u64 {
         item.id = id;
         assert!(editor.put_piece(&item, false));
     }
@@ -169,10 +169,10 @@ fn layout_history_ignores_changes_below_comparison_precision() {
     editor.selected = Some(before[0].piece);
     assert!(!editor.edit_selected(|layout, index| layout[index].x += 0.01));
     assert!(!editor.can_undo());
-    for _ in 0..model::HISTORY + 1 {
+    for _ in 0..RULES.history_limit + 1 {
         assert!(editor.edit_selected(|layout, index| layout[index].x -= 0.5));
     }
-    for _ in 0..model::HISTORY {
+    for _ in 0..RULES.history_limit {
         assert!(editor.can_undo());
         editor.history(false);
     }

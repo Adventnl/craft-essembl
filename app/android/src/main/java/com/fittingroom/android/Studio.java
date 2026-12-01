@@ -22,8 +22,6 @@ import java.util.Set;
 import java.util.List;
 
 final class Studio {
-    static final int CAPACITY = 14;
-    private static final int HISTORY = 40;
     private final MainActivity app;
     private final Ui ui;
     private OutfitCanvas canvas;
@@ -89,7 +87,7 @@ final class Studio {
 
         private static List<Wardrobe.Slot> readSlots(JSONArray slots) throws JSONException {
             List<Wardrobe.Slot> decoded = new ArrayList<>();
-            for (int i = 0; i < slots.length() && i < CAPACITY; i++) decoded.add(new Wardrobe.Slot(slots.getJSONObject(i)));
+            for (int i = 0; i < slots.length() && i < BoardRules.PIECE_LIMIT; i++) decoded.add(new Wardrobe.Slot(slots.getJSONObject(i)));
             return decoded;
         }
 
@@ -101,7 +99,7 @@ final class Studio {
 
         private static void readHistory(Deque<List<Wardrobe.Slot>> history, String encoded) throws JSONException {
             JSONArray states = new JSONArray(encoded);
-            for (int i = 0; i < states.length() && i < HISTORY; i++) history.addLast(readSlots(states.getJSONArray(i)));
+            for (int i = 0; i < states.length() && i < BoardRules.HISTORY_LIMIT; i++) history.addLast(readSlots(states.getJSONArray(i)));
         }
     }
 
@@ -119,21 +117,21 @@ final class Studio {
 
     void render(LinearLayout page) {
         if (board != null) { drawBoard(page); return; }
-        page.addView(app.pageTitle("Studio", null));
+        page.addView(app.components.pageTitle("Studio", null));
 
-        ui.add(page, app.primary("Make an outfit from a photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.OUTFIT)), 14);
-        ui.add(page, app.actionLine("Get outfit ideas", "spark", () -> openIdeas("")), 8);
-        ui.add(page, app.actionLine("Pick wardrobe pieces", "hanger", () -> {
+        ui.add(page, app.components.primary("Make an outfit from a photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.OUTFIT)), 14);
+        ui.add(page, app.actionLine(QuickAction.OUTFIT_IDEAS), 8);
+        ui.add(page, app.components.actionLine("Pick wardrobe pieces", "hanger", () -> {
             request(null, false);
             if (board != null && !board.dirty) picker(false);
         }), 8);
-        ui.add(page, app.actionLine("Check my outfit", "photo", () -> app.photoFlow.choose(PhotoFlow.Mode.CHECK)), 8);
+        ui.add(page, app.actionLine(QuickAction.CHECK_OUTFIT), 8);
         if (!app.wardrobe.outfits.isEmpty())
-            ui.add(page, app.actionLine("Saved outfits", "heart", () -> { app.screens.section = "Outfits"; app.navigate(1); }), 14);
+            ui.add(page, app.components.actionLine("Saved outfits", "heart", app.screens::showOutfits), 14);
     }
 
     void request(Wardrobe.Outfit outfit, boolean stored) {
-        if (board != null && stored && outfit != null && outfit.id.equals(board.id)) { app.navigate(2); return; }
+        if (board != null && stored && outfit != null && outfit.id.equals(board.id)) { app.navigate(Destination.STUDIO); return; }
         if (board != null && board.dirty) {
             app.confirm("Replace the current outfit?", "Your board has unsaved changes.", "Replace board", () -> open(outfit, stored));
         } else open(outfit, stored);
@@ -146,11 +144,11 @@ final class Studio {
             board.id = stored ? outfit.id : "";
             board.name = outfit.name;
             board.occasion = outfit.occasion;
-            board.slots.addAll(outfit.layout.subList(0, Math.min(CAPACITY, outfit.layout.size())));
+            board.slots.addAll(outfit.layout.subList(0, Math.min(BoardRules.PIECE_LIMIT, outfit.layout.size())));
             board.dirty = !stored;
         }
         boardArrival = true;
-        app.navigate(2);
+        app.navigate(Destination.STUDIO);
     }
 
     void closeBoard() {
@@ -161,16 +159,16 @@ final class Studio {
 
     private void discard() {
         board = null;
-        app.navigate(2);
+        app.navigate(Destination.STUDIO);
     }
 
     private void drawBoard(LinearLayout page) {
-        page.addView(app.pageTitle("Outfit board", ui.iconButton("Close outfit board", "close", ui.white, ui.olive, this::closeBoard)));
+        page.addView(app.components.pageTitle("Outfit board", ui.iconButton("Close outfit board", "close", ui.white, ui.olive, this::closeBoard)));
         LinearLayout routine = ui.row();
         undo = ui.iconButton("Undo", "undo", ui.white, ui.ink, () -> history(false));
         redo = ui.iconButton("Redo", "redo", ui.white, ui.ink, () -> history(true));
-        arrange = app.secondary("Arrange", "grid", this::autoArrange);
-        save = app.primary("Save", "check", this::saveOutfit);
+        arrange = app.components.secondary("Arrange", "grid", this::autoArrange);
+        save = app.components.primary("Save", "check", this::saveOutfit);
         routine.addView(undo, margin());
         routine.addView(redo, margin());
         LinearLayout.LayoutParams stretch = new LinearLayout.LayoutParams(0,-2,1);
@@ -186,10 +184,10 @@ final class Studio {
         boardArrival = false;
 
         LinearLayout primary = ui.row();
-        ui.equal(primary, app.primary("Add from photo", "camera", () -> {
+        ui.equal(primary, app.components.primary("Add from photo", "camera", () -> {
             if (remaining() == 0) app.notifyUser("The board is full. Remove or swap a piece.");
             else app.photoFlow.choose(PhotoFlow.Mode.BOARD);
-        }), app.secondary("Pick pieces", "hanger", () -> picker(false)), 8);
+        }), app.components.secondary("Pick pieces", "hanger", () -> picker(false)), 8);
         ui.add(page, primary, 10);
         tools = ui.column();
         ui.add(page, tools, 8);
@@ -197,11 +195,11 @@ final class Studio {
         selectedTools(false);
 
         ui.add(page, ui.text("Outfit name", 13, 680, ui.ink), 12);
-        EditText name = ui.input("Untitled outfit", board.name, 60);
-        app.watch(name, value -> { board.name = value; board.dirty = true; });
+        EditText name = ui.input("Untitled outfit", board.name, BoardRules.OUTFIT_NAME_LIMIT);
+        app.components.watch(name, value -> { board.name = value; board.dirty = true; });
         ui.add(page, name, 7);
         ui.add(page, ui.text("Occasion", 13, 680, ui.ink), 13);
-        ui.add(page, app.choice(board.occasion, Wardrobe.OCCASIONS, value -> {
+        ui.add(page, app.components.choice(board.occasion, Wardrobe.OCCASIONS, value -> {
             if (!board.occasion.equals(value)) { board.occasion = value; board.dirty = true; app.refresh(); }
         }), 7);
 
@@ -245,7 +243,7 @@ final class Studio {
         for (View button : Arrays.asList(
             ui.iconButton("Move layer backward", "down", ui.white, ui.ink, () -> layer(-1)),
             ui.iconButton("Move layer forward", "up", ui.white, ui.ink, () -> layer(1)),
-            app.secondary("Swap", "swap", () -> picker(true)),
+            app.components.secondary("Swap", "swap", () -> picker(true)),
             ui.iconButton("Remove piece from board", "trash", ui.white, ui.danger, this::removeSelected))) {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,-2,1);
             p.setMarginEnd(ui.dp(5));
@@ -265,7 +263,7 @@ final class Studio {
     private void commit(List<Wardrobe.Slot> next, boolean animated) {
         if (same(board.slots, next)) return;
         board.undo.addLast(board.slots);
-        if (board.undo.size() > HISTORY) board.undo.removeFirst();
+        if (board.undo.size() > BoardRules.HISTORY_LIMIT) board.undo.removeFirst();
         board.redo.clear();
         replaceLayout(next, animated);
     }
@@ -301,7 +299,7 @@ final class Studio {
 
     private void picker(boolean swap) {
         if (board == null) return;
-        if (!swap && board.slots.size() >= CAPACITY) {
+        if (!swap && board.slots.size() >= BoardRules.PIECE_LIMIT) {
             app.notifyUser("The board is full. Remove or swap a piece.");
             return;
         }
@@ -311,9 +309,9 @@ final class Studio {
         for (Wardrobe.Piece piece : app.wardrobe.pieces) if (!piece.sample && index(piece.id) < 0) available.add(piece);
         if (old != null) available.sort((a,b) -> Boolean.compare(b.category.equals(old.category), a.category.equals(old.category)));
         app.showSheet("boardPicker", swap ? "Swap a piece" : "Add pieces", 0, content -> {
-            if (available.isEmpty()) content.addView(app.empty("hanger", "No more pieces", "Add clothes to expand your wardrobe.",
-                app.primary("Add from photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.BOARD))));
-            else app.grid(content, available, app.columns(), item -> app.product(item, false, 94, () -> pick(item, swap)), true);
+            if (available.isEmpty()) content.addView(app.components.empty("hanger", "No more pieces", "Add clothes to expand your wardrobe.",
+                app.components.primary("Add from photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.BOARD))));
+            else app.components.grid(content, available, app.columns(), item -> app.components.product(item, false, 94, () -> pick(item, swap)), true);
         });
     }
 
@@ -325,12 +323,12 @@ final class Studio {
             if (selected < 0) return;
             next.set(selected, next.get(selected).withId(piece.id));
         } else {
-            if (next.size() >= CAPACITY) return;
-            next.add(next.isEmpty() ? Wardrobe.first(piece) : new Wardrobe.Slot(piece.id,48,48,38,42));
+            if (next.size() >= BoardRules.PIECE_LIMIT) return;
+            next.add(next.isEmpty() ? Wardrobe.first(piece) : Wardrobe.additional(piece, 0));
         }
         board.selected = piece.id;
         commit(next, true);
-        if (swap || next.size() == CAPACITY) app.closeSheet();
+        if (swap || next.size() == BoardRules.PIECE_LIMIT) app.closeSheet();
         else { app.notifyUser("Piece added to board"); picker(false); }
     }
 
@@ -387,16 +385,20 @@ final class Studio {
         if (a.size() != b.size()) return false;
         for (int i = 0; i < a.size(); i++) {
             Wardrobe.Slot x = a.get(i), y = b.get(i);
-            if (!x.id.equals(y.id) || Math.round(x.x*10) != Math.round(y.x*10) || Math.round(x.y*10) != Math.round(y.y*10) ||
-                Math.round(x.w*10) != Math.round(y.w*10) || Math.round(x.h*10) != Math.round(y.h*10)) return false;
+            if (!x.id.equals(y.id) || quantized(x.x) != quantized(y.x) || quantized(x.y) != quantized(y.y) ||
+                quantized(x.w) != quantized(y.w) || quantized(x.h) != quantized(y.h)) return false;
         }
         return true;
+    }
+
+    private static int quantized(float value) {
+        return Math.round(value * BoardRules.HISTORY_PRECISION);
     }
 
     private void saveOutfit() {
         if (board.slots.isEmpty()) return;
         String id = board.id.isEmpty() ? Wardrobe.id() : board.id;
-        String name = Wardrobe.clean(board.name, 60);
+        String name = Wardrobe.clean(board.name, BoardRules.OUTFIT_NAME_LIMIT);
         if (name.isEmpty()) name = "Untitled outfit";
         app.wardrobe.put(new Wardrobe.Outfit(id, name, board.occasion, board.slots));
         if (!app.saveState("Outfit saved")) return;
@@ -412,11 +414,10 @@ final class Studio {
         app.wardrobe.outfits.removeIf(outfit -> outfit.id.equals(board.id));
         if (!app.saveState("Outfit deleted")) return;
         board = null;
-        app.screens.section = "Outfits";
-        app.navigate(1);
+        app.screens.showOutfits();
     }
 
-    int remaining() { return board == null ? 0 : CAPACITY - board.slots.size(); }
+    int remaining() { return board == null ? 0 : BoardRules.PIECE_LIMIT - board.slots.size(); }
 
     void addCaptured(List<Wardrobe.Piece> pieces) {
         if (board == null || pieces.size() > remaining()) return;
@@ -425,7 +426,7 @@ final class Studio {
             List<Wardrobe.Slot> next = new ArrayList<>(board.slots);
             for (int i = 0; i < pieces.size(); i++) {
                 int offset = 4 * (i % 3);
-                next.add(new Wardrobe.Slot(pieces.get(i).id, 48 + offset, 48 + offset, 38, 42));
+                next.add(Wardrobe.additional(pieces.get(i), offset));
             }
             commit(next, true);
         }
@@ -451,8 +452,8 @@ final class Studio {
         app.showSheet("ideas", "Outfit ideas", 0, content -> {
             List<Wardrobe.Piece> available = app.wardrobe.forStyling(pin);
             if (available.isEmpty()) {
-                content.addView(app.empty("hanger", "No pieces to style", "Add clothes to start building looks.",
-                    app.primary("Add clothes", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.CLOSET))));
+                content.addView(app.components.empty("hanger", "No pieces to style", "Add clothes to start building looks.",
+                    app.components.primary("Add clothes", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.CLOSET))));
                 return;
             }
             Wardrobe.Piece pinned = app.wardrobe.piece(pin);
@@ -462,12 +463,12 @@ final class Studio {
                 return;
             }
             LinearLayout settings = ui.row();
-            ui.equal(settings, app.choice(ideaOccasion, Wardrobe.OCCASIONS, value -> { ideaOccasion = value; configureIdeas(""); }),
-                app.choice(cool ? "Cool weather" : "Warm weather", Arrays.asList("Cool weather", "Warm weather"),
+            ui.equal(settings, app.components.choice(ideaOccasion, Wardrobe.OCCASIONS, value -> { ideaOccasion = value; configureIdeas(""); }),
+                app.components.choice(cool ? "Cool weather" : "Warm weather", Arrays.asList("Cool weather", "Warm weather"),
                     value -> { cool = value.equals("Cool weather"); configureIdeas(""); }), 8);
             ui.add(content, settings, 9);
             if (!error.isEmpty()) ui.add(content, ui.body(error), 9);
-            ui.add(content, app.primary(error.isEmpty() ? "Generate outfits" : "Try again", "spark", () -> generate(available)), 10);
+            ui.add(content, app.components.primary(error.isEmpty() ? "Generate outfits" : "Try again", "spark", () -> generate(available)), 10);
         });
     }
 
@@ -510,7 +511,7 @@ final class Studio {
                 JSONObject look = looks.optJSONObject(index);
                 if (look == null || look.optJSONArray("ids") == null) continue;
                 JSONArray keys = look.optJSONArray("ids");
-                if (keys.length() == 0 || keys.length() > CAPACITY) continue;
+                if (keys.length() == 0 || keys.length() > BoardRules.PIECE_LIMIT) continue;
                 ArrayList<Wardrobe.Piece> pieces = new ArrayList<>();
                 Set<String> used = new HashSet<>();
                 for (int k = 0; k < keys.length(); k++) {
@@ -553,17 +554,17 @@ final class Studio {
                 controls.addView(next);
                 ui.add(content, controls, 7);
             }
-            ui.add(content, app.primary("Use this outfit", "arrow", () ->
+            ui.add(content, app.components.primary("Use this outfit", "arrow", () ->
                 request(new Wardrobe.Outfit("", idea.title, ideaOccasion, Wardrobe.arrange(idea.pieces)), false)), 8);
             int vote = app.wardrobe.memory.vote(idea.pieces, ideaOccasion);
             LinearLayout reactions = ui.row();
-            View like = vote == 1 ? app.primary("Liked", "heartFill", () -> vote(idea, 0)) :
-                app.secondary("Like", "heart", () -> vote(idea, 1));
-            View dislike = vote == -1 ? app.primary("Less like this", "check", () -> vote(idea, 0)) :
-                app.secondary("Less like this", null, () -> vote(idea, -1));
+            View like = vote == 1 ? app.components.primary("Liked", "heartFill", () -> vote(idea, 0)) :
+                app.components.secondary("Like", "heart", () -> vote(idea, 1));
+            View dislike = vote == -1 ? app.components.primary("Less like this", "check", () -> vote(idea, 0)) :
+                app.components.secondary("Less like this", null, () -> vote(idea, -1));
             ui.equal(reactions, like, dislike, 8);
             ui.add(content, reactions, 8);
-            ui.add(content, app.secondary("Change occasion or weather", null, () -> configureIdeas("")), 8);
+            ui.add(content, app.components.secondary("Change occasion or weather", null, () -> configureIdeas("")), 8);
         });
     }
 

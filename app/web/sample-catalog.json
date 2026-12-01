@@ -1,0 +1,50 @@
+{
+  "colors": {"Chalk": "Ivory", "Ink": "Black", "Denim": "Blue", "Moss": "Olive", "Clay": "Brown", "Sand": "Beige", "Plum": "Burgundy", "Stone": "Gray"},
+  "occasions": {"Everyday": "Everyday", "Work": "Work", "Evening": "Evening", "Outdoors": "Outdoors"},
+  "styles": [
+    {"name": "Minimal", "description": "Clean lines and neutrals"},
+    {"name": "Classic", "description": "Tailored and timeless"},
+    {"name": "Streetwear", "description": "Relaxed layers"},
+    {"name": "Soft tailoring", "description": "Easy structure"},
+    {"name": "Vintage", "description": "Texture and character"},
+    {"name": "Sporty", "description": "Comfort and movement"}
+  ],
+  "brands": [
+    "Acne Studios",
+    "Adidas",
+    "A.P.C.",
+    "Arket",
+    "ASOS",
+    "Carhartt WIP",
+    "COS",
+    "Everlane",
+    "Ganni",
+    "Levi’s",
+    "Mango",
+    "Massimo Dutti",
+    "New Balance",
+    "Nike",
+    "Patagonia",
+    "Uniqlo",
+    "Zara"
+  ],
+  "pieces": [
+    {"id": "sample-1", "name": "Canvas chore jacket", "category": "Layer", "color": "Ink", "occasion": "Outdoors", "tags": ["Vintage", "Streetwear"], "asset": "jacket"},
+    {"id": "sample-2", "name": "Ribbed crewneck", "category": "Top", "color": "Chalk", "occasion": "Everyday", "tags": ["Minimal", "Classic"], "asset": "sweater"},
+    {"id": "sample-3", "name": "Straight-leg jeans", "category": "Bottom", "color": "Denim", "occasion": "Everyday", "tags": ["Classic", "Vintage", "Streetwear"], "asset": "jeans"},
+    {"id": "sample-4", "name": "Suede trainers", "category": "Shoes", "color": "Chalk", "occasion": "Everyday", "tags": ["Sporty", "Minimal", "Streetwear"], "asset": "sneakers"},
+    {"id": "sample-5", "name": "Leather shoulder bag", "category": "Accessory", "color": "Clay", "occasion": "Work", "tags": ["Classic", "Vintage"], "asset": "bag"},
+    {"id": "sample-6", "name": "Leather strap watch", "category": "Accessory", "color": "Clay", "occasion": "Work", "tags": ["Classic", "Soft tailoring"], "asset": "watch"},
+    {"id": "sample-7", "name": "Washed cotton tee", "category": "Top", "color": "Plum", "occasion": "Everyday", "tags": ["Streetwear", "Sporty", "Vintage"], "asset": "tee"},
+    {"id": "sample-8", "name": "Pleated trousers", "category": "Bottom", "color": "Sand", "occasion": "Work", "tags": ["Soft tailoring", "Minimal", "Classic"], "asset": "trousers"},
+    {"id": "sample-9", "name": "Penny loafers", "category": "Shoes", "color": "Clay", "occasion": "Evening", "tags": ["Classic", "Soft tailoring", "Vintage"], "asset": "loafers"}
+  ],
+  "taste_looks": [
+    {"name": "Ribbed knit & denim", "ids": ["sample-2", "sample-3", "sample-4"]},
+    {"name": "Chore jacket & trainers", "ids": ["sample-1", "sample-7", "sample-3", "sample-4"]},
+    {"name": "Soft tailoring", "ids": ["sample-2", "sample-8", "sample-9", "sample-5"]},
+    {"name": "Washed cotton & denim", "ids": ["sample-7", "sample-3", "sample-4"]},
+    {"name": "Knitwear & loafers", "ids": ["sample-2", "sample-3", "sample-9", "sample-6"]},
+    {"name": "Easy layers", "ids": ["sample-1", "sample-2", "sample-8", "sample-4"]}
+  ]
+}

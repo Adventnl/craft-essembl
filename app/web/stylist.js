@@ -3,51 +3,16 @@
 const categories = {
   Top: "Tops", Bottom: "Bottoms", Layer: "Layers", Shoes: "Shoes", Hat: "Hats", Accessory: "Accessories",
 };
-const colors = {
-  Chalk: "Ivory", Ink: "Black", Denim: "Blue", Moss: "Olive", Clay: "Brown",
-  Sand: "Beige", Plum: "Burgundy", Stone: "Gray",
-};
-const occasions = {
-  Everyday: "Everyday", Work: "Work", Evening: "Evening", Outdoors: "Outdoors",
-};
-const styles = {
-  Minimal: "Clean lines and neutrals",
-  Classic: "Tailored and timeless",
-  Streetwear: "Relaxed layers",
-  "Soft tailoring": "Easy structure",
-  Vintage: "Texture and character",
-  Sporty: "Comfort and movement",
-};
-const brands = [
-  "Acne Studios", "Adidas", "A.P.C.", "Arket", "ASOS", "Carhartt WIP", "COS", "Everlane",
-  "Ganni", "Levi’s", "Mango", "Massimo Dutti", "New Balance", "Nike", "Patagonia", "Uniqlo", "Zara",
-];
-const catalog = [
-  ["Canvas chore jacket", "Layer", "Ink", "Outdoors", "jacket", ["Vintage", "Streetwear"]],
-  ["Ribbed crewneck", "Top", "Chalk", "Everyday", "sweater", ["Minimal", "Classic"]],
-  ["Straight-leg jeans", "Bottom", "Denim", "Everyday", "jeans", ["Classic", "Vintage", "Streetwear"]],
-  ["Suede trainers", "Shoes", "Chalk", "Everyday", "sneakers", ["Sporty", "Minimal", "Streetwear"]],
-  ["Leather shoulder bag", "Accessory", "Clay", "Work", "bag", ["Classic", "Vintage"]],
-  ["Leather strap watch", "Accessory", "Clay", "Work", "watch", ["Classic", "Soft tailoring"]],
-  ["Washed cotton tee", "Top", "Plum", "Everyday", "tee", ["Streetwear", "Sporty", "Vintage"]],
-  ["Pleated trousers", "Bottom", "Sand", "Work", "trousers", ["Soft tailoring", "Minimal", "Classic"]],
-  ["Penny loafers", "Shoes", "Clay", "Evening", "loafers", ["Classic", "Soft tailoring", "Vintage"]],
-].map(([name, category, color, occasion, asset, tags], i) => ({
-  id: `sample-${i + 1}`, name, category, color, occasion, photo: `pieces/${asset}.webp`, tags, sample: true,
-}));
+let colors, occasions, styles, brands, catalog, tasteLooks;
 
-const tasteLooks = [
-  ["Ribbed knit & denim", [2, 3, 4]],
-  ["Chore jacket & trainers", [1, 7, 3, 4]],
-  ["Soft tailoring", [2, 8, 9, 5]],
-  ["Washed cotton & denim", [7, 3, 4]],
-  ["Knitwear & loafers", [2, 3, 9, 6]],
-  ["Easy layers", [1, 2, 8, 4]],
-].map(([name, ids]) => ({ name, ids: ids.map(id => catalog[id - 1].id) }));
+function setSampleCatalog(data) {
+  ({ colors, occasions, brands, taste_looks: tasteLooks } = data);
+  styles = Object.fromEntries(data.styles.map(({ name, description }) => [name, description]));
+  catalog = data.pieces.map(({ asset, ...piece }) => ({ ...piece, photo: `pieces/${asset}.webp`, sample: true }));
+}
 
 const baseSlots = ["Top", "Bottom", "Shoes"];
 const neutral = new Set(["Chalk", "Ink", "Denim", "Sand", "Stone"]);
-const roleRank = { Top: 0, Layer: 0, Bottom: 1, Shoes: 2, Accessory: 3, Hat: 3 };
 
 function wardrobeForStyling(pieces, pin) {
   const own = pieces.filter(piece => !piece.sample);
@@ -97,51 +62,6 @@ function styleIdeas(collection, profile, occasion, weather, pin) {
     }))).sort((a, b) => b.score - a.score).slice(0, 24);
   }
   return candidates.filter(entry => entry.pieces.length).slice(0, 8).map(entry => entry.pieces);
-}
-
-function placement(id, [x, y, w, h]) {
-  return { id, x, y, w, h };
-}
-
-function firstPlacement(piece) {
-  return roleRank[piece.category] === 0 ? [28, 40, 46, 66] : [72, 57, 46, 66];
-}
-
-function arrangement(ids, lookup) {
-  const ordered = [...new Set(ids)].slice(0, 14).map(lookup).filter(Boolean)
-    .sort((a, b) => roleRank[a.category] - roleRank[b.category]);
-  if (ordered.length < 2) {
-    return ordered.map(piece => placement(piece.id, firstPlacement(piece)));
-  }
-  if (ordered.length === 2) {
-    return ordered.map((piece, index) => placement(piece.id, index ? [72, 57, 46, 66] : [28, 40, 46, 66]));
-  }
-  if (ordered.length > 5) {
-    const rows = Math.ceil(ordered.length / 3);
-    return ordered.map((piece, index) => placement(piece.id, [
-      (index % 3 + .5) * 100 / 3, (Math.floor(index / 3) + .5) * 100 / rows, 88 / 3, 86 / rows,
-    ]));
-  }
-  const hasBottoms = ordered.some(piece => piece.category === "Bottom");
-  const hasClothing = ordered.some(piece => roleRank[piece.category] < 2);
-  const free = [true, true, true, true, true];
-  const assigned = ordered.map(piece => {
-    const preferred = {
-      Bottom: 1, Shoes: 2, Top: free[0] ? 0 : !hasBottoms && free[1] ? 1 : 3,
-      Layer: free[0] ? 0 : !hasBottoms && free[1] ? 1 : 3,
-      Hat: hasClothing ? (!hasBottoms && free[1] ? 1 : 4) : -1,
-      Accessory: hasClothing ? (!hasBottoms && free[1] ? 1 : 4) : -1,
-    };
-    const index = free[preferred[piece.category]] ? preferred[piece.category] : free.indexOf(true);
-    free[index] = false;
-    return index;
-  });
-  const boxes = [[28,31,48,52], [72,53,46,65], [28,80,38,30], [74,19,32,30], [45,57,25,23]];
-  return ordered.map((piece, i) => {
-    const index = assigned[i];
-    return placement(piece.id, index === 1 && !free[3] && piece.category === "Bottom"
-      ? [72,64,46,58] : boxes[index]);
-  });
 }
 
 function labelForLook(pieces, occasion) {

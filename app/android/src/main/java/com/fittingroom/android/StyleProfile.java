@@ -19,10 +19,6 @@ import java.util.Locale;
 import java.util.Set;
 
 final class StyleProfile {
-    private static final String[] VOTE_NAMES = {
-        "Ribbed knit & denim", "Chore jacket & trainers", "Soft tailoring",
-        "Washed cotton & denim", "Knitwear & loafers", "Easy layers"
-    };
     private final MainActivity app;
     private final Ui ui;
     Wardrobe.Profile draft;
@@ -87,7 +83,7 @@ final class StyleProfile {
         basicsQuery = state.getString("profileBasicsQuery", "");
         List<String> saved = state.getStringArrayList("profileBasics");
         if (saved != null) basics.addAll(saved);
-        try { draft = new Wardrobe.Profile(new JSONObject(state.getString("profileDraft", "{}"))); }
+        try { draft = new Wardrobe.Profile(new JSONObject(state.getString("profileDraft", "{}")), app.wardrobe.samples.looks.size()); }
         catch (JSONException error) { draft = new Wardrobe.Profile(app.wardrobe.profile); }
     }
 
@@ -127,14 +123,14 @@ final class StyleProfile {
 
     private void styles(LinearLayout page) {
         LinearLayout choices = ui.column();
-        app.grid(choices, Wardrobe.STYLES, 2, option -> toggleButton(option, draft.styles), true);
+        app.components.grid(choices, app.wardrobe.samples.styles, 2, option -> toggleButton(option, draft.styles), true);
         ui.add(page, choices, 17);
-        ui.add(page, app.sectionTitle("Dress for"), 23);
+        ui.add(page, app.components.sectionTitle("Dress for"), 23);
         LinearLayout roles = ui.column();
-        app.grid(roles, Wardrobe.OCCASIONS, 2, option -> toggleButton(option, draft.occasions), false);
+        app.components.grid(roles, Wardrobe.OCCASIONS, 2, option -> toggleButton(option, draft.occasions), false);
         ui.add(page, roles, 10);
-        ui.add(page, app.primary("Continue", "arrow", this::next), 18);
-        ui.add(page, app.secondary("Skip for now", null, this::next), 8);
+        ui.add(page, app.components.primary("Continue", "arrow", this::next), 18);
+        ui.add(page, app.components.secondary("Skip for now", null, this::next), 8);
     }
 
     private View toggleButton(String label, Set<String> selection) {
@@ -155,46 +151,46 @@ final class StyleProfile {
 
     private void brands(LinearLayout page) {
         LinearLayout results = ui.column();
-        ui.add(page, app.search("Search brands", brandQuery, value -> { brandQuery = value; brandResults(results, false); }), 15);
+        ui.add(page, app.components.search("Search brands", brandQuery, value -> { brandQuery = value; brandResults(results, false); }), 15);
         ui.add(page, results, 11);
         brandResults(results, true);
-        ui.add(page, app.primary("Continue", "arrow", this::next), 17);
-        ui.add(page, app.secondary("Skip for now", null, this::next), 8);
+        ui.add(page, app.components.primary("Continue", "arrow", this::next), 17);
+        ui.add(page, app.components.secondary("Skip for now", null, this::next), 8);
     }
 
     private void brandResults(LinearLayout container, boolean animate) {
         container.removeAllViews();
         String term = Wardrobe.clean(brandQuery, 40);
-        Set<String> all = new LinkedHashSet<>(Wardrobe.BRANDS);
+        Set<String> all = new LinkedHashSet<>(app.wardrobe.samples.brands);
         all.addAll(draft.brands);
         List<String> matching = new ArrayList<>();
         for (String brand : all) if (brand.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT))) matching.add(brand);
         if (matching.isEmpty() && !term.isEmpty()) {
-            container.addView(app.secondary("Add " + term, "plus", () -> {
+            container.addView(app.components.secondary("Add " + term, "plus", () -> {
                 draft.brands.add(term);
                 brandResults(container, true);
             }));
-        } else app.grid(container, matching, 2, brand -> toggleButton(brand, draft.brands), animate);
+        } else app.components.grid(container, matching, 2, brand -> toggleButton(brand, draft.brands), animate);
     }
 
     private void vote(LinearLayout page) {
-        List<Wardrobe.Piece> look = new ArrayList<>();
-        for (int index : Wardrobe.VOTE_LOOKS[voteIndex]) look.add(Wardrobe.CATALOG.get(index - 1));
-        ui.add(page, ui.text((voteIndex + 1) + " of " + Wardrobe.VOTE_LOOKS.length, 12, 690, ui.olive), 18);
+        List<SampleCatalog.Look> looks = app.wardrobe.samples.looks;
+        SampleCatalog.Look look = looks.get(voteIndex);
+        ui.add(page, ui.text((voteIndex + 1) + " of " + looks.size(), 12, 690, ui.olive), 18);
         LinearLayout card = ui.column();
         card.setBackground(ui.shape(ui.white, 17, ui.line));
-        OutfitCanvas preview = app.collage(look, true);
+        OutfitCanvas preview = app.collage(look.pieces, true);
         card.addView(preview,new LinearLayout.LayoutParams(-1,ui.dp(252)));
-        TextView caption = ui.heading(VOTE_NAMES[voteIndex], 21);
+        TextView caption = ui.heading(look.name, 21);
         caption.setPadding(ui.dp(13),ui.dp(11),ui.dp(13),ui.dp(13));
         card.addView(caption,ui.match());
         ui.add(page,card,8);
         preview.setOnTouchListener(new SwipeAction(preview, () -> react(1, preview), () -> react(-1, preview)));
         LinearLayout actions = ui.row();
-        ui.equal(actions, app.secondary("Pass", "close", () -> react(-1, preview)),
-            app.primary("I’d wear it", "check", () -> react(1, preview)), 9);
+        ui.equal(actions, app.components.secondary("Pass", "close", () -> react(-1, preview)),
+            app.components.primary("I’d wear it", "check", () -> react(1, preview)), 9);
         ui.add(page,actions,12);
-        ui.add(page, app.secondary("Continue to basics", null, this::next), 9);
+        ui.add(page, app.components.secondary("Continue to basics", null, this::next), 9);
     }
 
     private void react(int vote, View preview) {
@@ -204,7 +200,7 @@ final class StyleProfile {
         draft.votes.put(voteIndex, vote);
         Runnable advance = () -> {
             if (!preview.isAttachedToWindow() || !open || step != 2) return;
-            if (voteIndex + 1 < Wardrobe.VOTE_LOOKS.length) { voteIndex++; app.advance(vote); }
+            if (voteIndex + 1 < app.wardrobe.samples.looks.size()) { voteIndex++; app.advance(vote); }
             else next();
         };
         if (Motion.enabled()) preview.animate().translationX(ui.dp(vote * 82)).rotation(vote * 7).alpha(.25f)
@@ -214,8 +210,8 @@ final class StyleProfile {
 
     private void basics(LinearLayout page) {
         LinearLayout results = ui.column();
-        View save = app.primary("Save style profile", "check", this::finish);
-        ui.add(page, app.search("Search basics", basicsQuery, value -> { basicsQuery = value; basicsResults(results, false); }), 15);
+        View save = app.components.primary("Save style profile", "check", this::finish);
+        ui.add(page, app.components.search("Search basics", basicsQuery, value -> { basicsQuery = value; basicsResults(results, false); }), 15);
         ui.add(page, results, 11);
         basicsResults(results, true);
         ui.add(page, save, 14);
@@ -225,11 +221,11 @@ final class StyleProfile {
         results.removeAllViews();
         List<Wardrobe.Piece> available = new ArrayList<>();
         String term = basicsQuery.trim().toLowerCase(Locale.ROOT);
-        for (Wardrobe.Piece piece : Wardrobe.CATALOG) {
+        for (Wardrobe.Piece piece : app.wardrobe.samples.pieces) {
             if ((piece.name + " " + piece.color + " " + piece.category).toLowerCase(Locale.ROOT).contains(term)) available.add(piece);
         }
-        if (available.isEmpty()) results.addView(app.empty("search", "No matching pieces", "Try another name or color.", null));
-        else app.grid(results, available, app.columns(), piece -> {
+        if (available.isEmpty()) results.addView(app.components.empty("search", "No matching pieces", "Try another name or color.", null));
+        else app.components.grid(results, available, app.columns(), piece -> {
             FrameLayout holder = new FrameLayout(app);
             basicCard(holder, piece);
             return holder;
@@ -238,7 +234,7 @@ final class StyleProfile {
 
     private void basicCard(FrameLayout holder, Wardrobe.Piece piece) {
         holder.removeAllViews();
-        holder.addView(app.product(piece, basics.contains(piece.id), app.photoHeight(), () -> {
+        holder.addView(app.components.product(piece, basics.contains(piece.id), app.photoHeight(), () -> {
             if (!basics.add(piece.id)) basics.remove(piece.id);
             basicCard(holder, piece);
             Motion.pop(holder);
@@ -256,7 +252,7 @@ final class StyleProfile {
         Wardrobe.Profile persisted = new Wardrobe.Profile(draft);
         persisted.complete = true;
         app.wardrobe.profile = persisted;
-        for (Wardrobe.Piece piece : Wardrobe.CATALOG) if (basics.contains(piece.id)) {
+        for (Wardrobe.Piece piece : app.wardrobe.samples.pieces) if (basics.contains(piece.id)) {
             Wardrobe.Piece existing = app.wardrobe.piece(piece.id);
             app.wardrobe.put(existing.copy(false, existing.favorite));
         }
@@ -271,19 +267,19 @@ final class StyleProfile {
             "Pick your own pieces or start with an outfit idea for the occasion.",
             "Tap a piece and choose Swap. Its replacement keeps its place on the board."};
         ui.add(page, ui.heading(title[guideIndex], 34), 20);
-        List<Wardrobe.Piece> pieces = new ArrayList<>(Arrays.asList(Wardrobe.CATALOG.get(0),
-            Wardrobe.CATALOG.get(2), Wardrobe.CATALOG.get(guideIndex == 2 ? 8 : 3)));
-        if (guideIndex == 1) pieces.add(Wardrobe.CATALOG.get(1));
+        List<Wardrobe.Piece> pieces = new ArrayList<>(Arrays.asList(app.wardrobe.samples.pieces.get(0),
+            app.wardrobe.samples.pieces.get(2), app.wardrobe.samples.pieces.get(guideIndex == 2 ? 8 : 3)));
+        if (guideIndex == 1) pieces.add(app.wardrobe.samples.pieces.get(1));
         OutfitCanvas sample = app.collage(pieces, true);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1,ui.dp(292));
         size.topMargin = ui.dp(15);
         page.addView(sample,size);
         ui.add(page, ui.body(description[guideIndex]), 13);
         boolean last = guideIndex == 2;
-        ui.add(page, app.primary(last ? "Open Studio" : "Next", "arrow", () -> {
-            if (last) app.navigate(2);
+        ui.add(page, app.components.primary(last ? "Open Studio" : "Next", "arrow", () -> {
+            if (last) app.navigate(Destination.STUDIO);
             else { guideIndex++; app.advance(1); }
         }), 16);
-        ui.add(page, app.secondary("Done", null, () -> { open = false; app.advance(-1); }), 8);
+        ui.add(page, app.components.secondary("Done", null, () -> { open = false; app.advance(-1); }), 8);
     }
 }

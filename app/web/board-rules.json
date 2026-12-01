@@ -1,0 +1,26 @@
+{
+  "aspect_ratio": 1.09,
+  "min_piece_size": 8,
+  "max_piece_size": 90,
+  "piece_limit": 14,
+  "history_limit": 40,
+  "history_precision": 10,
+  "outfit_name_limit": 60,
+  "nudge_step": 1,
+  "shift_nudge_step": 5,
+  "first_upper": [28, 40, 46, 66],
+  "first_other": [72, 57, 46, 66],
+  "additional_piece": [48, 48, 38, 42],
+  "slot_defaults": [50, 50, 46, 48],
+  "arrangement_slots": [
+    [28, 31, 48, 52],
+    [72, 53, 46, 65],
+    [28, 80, 38, 30],
+    [74, 19, 32, 30],
+    [45, 57, 25, 23]
+  ],
+  "layered_bottom": [72, 64, 46, 58],
+  "grid_columns": 3,
+  "grid_width": 88,
+  "grid_height": 86
+}

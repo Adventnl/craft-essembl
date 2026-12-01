@@ -1,15 +1,10 @@
+use crate::board_rules::RULES;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::Path};
 
-pub const HISTORY: usize = 40;
 pub const SUGGESTION_TARGET: usize = 20;
 pub const DAILY_MINIMUM: usize = 10;
-pub const BOARD_ASPECT: f32 = 1090.0 / 1000.0;
-pub const BOARD_PIECE_LIMIT: usize = 14;
-pub const OUTFIT_NAME_LIMIT: usize = 60;
 pub const FOLDER_NAME_LIMIT: usize = 40;
-const MIN_PIECE_SIZE: f32 = 8.0;
-const MAX_PIECE_SIZE: f32 = 90.0;
 
 pub fn normalize_name(name: &str) -> String {
     name.split(|c: char| (c.is_whitespace() && c != '\u{0085}') || c == '\u{FEFF}')
@@ -140,12 +135,14 @@ pub struct Placement {
 }
 impl Placement {
     fn first(piece: &Piece) -> Self {
-        let (x, y) = if piece.category.layout_rank() == 0 {
-            (28.0, 40.0)
-        } else {
-            (72.0, 57.0)
-        };
-        Self::at(piece.id, [x, y, 46.0, 66.0])
+        Self::at(
+            piece.id,
+            if piece.category.layout_rank() == 0 {
+                RULES.first_upper
+            } else {
+                RULES.first_other
+            },
+        )
     }
 
     fn at(piece: u64, [x, y, width, height]: [f32; 4]) -> Self {
@@ -161,14 +158,16 @@ impl Placement {
     }
 
     pub fn keep_inside(&mut self) {
-        self.width = self.width.clamp(MIN_PIECE_SIZE, MAX_PIECE_SIZE);
-        self.height = self.height.clamp(MIN_PIECE_SIZE, MAX_PIECE_SIZE);
+        self.width = self.width.clamp(RULES.min_piece_size, RULES.max_piece_size);
+        self.height = self
+            .height
+            .clamp(RULES.min_piece_size, RULES.max_piece_size);
         self.x = self.x.clamp(self.width / 2.0, 100.0 - self.width / 2.0);
         self.y = self.y.clamp(self.height / 2.0, 100.0 - self.height / 2.0);
     }
     pub fn resize(&mut self, scale: f32) {
-        let min = MIN_PIECE_SIZE / self.width.min(self.height);
-        let max = MAX_PIECE_SIZE / self.width.max(self.height);
+        let min = RULES.min_piece_size / self.width.min(self.height);
+        let max = RULES.max_piece_size / self.width.max(self.height);
         let scale = scale.max(min).min(max);
         self.width *= scale;
         self.height *= scale;
@@ -284,14 +283,15 @@ impl Closet {
             [piece] => return vec![Placement::first(piece)],
             [first, second] => {
                 return vec![
-                    Placement::at(first.id, [28.0, 40.0, 46.0, 66.0]),
-                    Placement::at(second.id, [72.0, 57.0, 46.0, 66.0]),
+                    Placement::at(first.id, RULES.first_upper),
+                    Placement::at(second.id, RULES.first_other),
                 ];
             }
             _ => {}
         }
-        if pieces.len() > 5 {
-            let rows = pieces.len().div_ceil(3) as f32;
+        if pieces.len() > RULES.arrangement_slots.len() {
+            let columns = RULES.grid_columns;
+            let rows = pieces.len().div_ceil(columns) as f32;
             return pieces
                 .iter()
                 .enumerate()
@@ -299,10 +299,10 @@ impl Closet {
                     Placement::at(
                         piece.id,
                         [
-                            ((index % 3) as f32 + 0.5) * 100.0 / 3.0,
-                            ((index / 3) as f32 + 0.5) * 100.0 / rows,
-                            88.0 / 3.0,
-                            86.0 / rows,
+                            ((index % columns) as f32 + 0.5) * 100.0 / columns as f32,
+                            ((index / columns) as f32 + 0.5) * 100.0 / rows,
+                            RULES.grid_width / columns as f32,
+                            RULES.grid_height / rows,
                         ],
                     )
                 })
@@ -313,7 +313,7 @@ impl Closet {
             .iter()
             .any(|piece| piece.category == Category::Bottom);
         let has_clothing = pieces.iter().any(|piece| piece.category.layout_rank() <= 1);
-        let mut slots = [true; 5];
+        let mut slots = RULES.arrangement_slots.map(|_| true);
         let assigned: Vec<_> = pieces
             .iter()
             .map(|piece| {
@@ -335,22 +335,15 @@ impl Closet {
                 index
             })
             .collect();
-        let positions = [
-            [28.0, 31.0, 48.0, 52.0],
-            [72.0, 53.0, 46.0, 65.0],
-            [28.0, 80.0, 38.0, 30.0],
-            [74.0, 19.0, 32.0, 30.0],
-            [45.0, 57.0, 25.0, 23.0],
-        ];
         pieces
             .iter()
             .zip(assigned)
             .map(|(piece, index)| {
-                let mut position = positions[index];
-                if piece.category == Category::Bottom && index == 1 && !slots[3] {
-                    position[1] = 64.0;
-                    position[3] = 58.0;
-                }
+                let position = if piece.category == Category::Bottom && index == 1 && !slots[3] {
+                    RULES.layered_bottom
+                } else {
+                    RULES.arrangement_slots[index]
+                };
                 Placement::at(piece.id, position)
             })
             .collect()
@@ -466,12 +459,13 @@ impl Editor {
         let changed = before.len() != after.len()
             || before.iter().zip(after).any(|(left, right)| {
                 let geometry = |piece: &Placement| {
-                    [piece.x, piece.y, piece.width, piece.height].map(|v| (v * 10.0).round())
+                    [piece.x, piece.y, piece.width, piece.height]
+                        .map(|v| (v * RULES.history_precision).round())
                 };
                 left.piece != right.piece || geometry(left) != geometry(right)
             });
         if changed {
-            if self.undo.len() == HISTORY {
+            if self.undo.len() == RULES.history_limit {
                 self.undo.remove(0);
             }
             self.undo.push(before);
@@ -494,14 +488,14 @@ impl Editor {
                 return false;
             }
         } else {
-            if layout.len() >= BOARD_PIECE_LIMIT {
+            if layout.len() >= RULES.piece_limit {
                 return false;
             }
             let mut layout = layout.clone();
             let added = if layout.is_empty() {
                 Placement::first(piece)
             } else {
-                Placement::at(piece.id, [48.0, 48.0, 38.0, 42.0])
+                Placement::at(piece.id, RULES.additional_piece)
             };
             layout.push(added);
             self.replace(layout);
@@ -516,7 +510,11 @@ impl Editor {
         };
         self.nudge_start.get_or_insert_with(|| layout.clone());
         let start = (layout[index].x, layout[index].y);
-        let step = if shift { 5.0 } else { 1.0 };
+        let step = if shift {
+            RULES.shift_nudge_step
+        } else {
+            RULES.nudge_step
+        };
         layout[index].x += dx * step;
         layout[index].y += dy * step;
         layout[index].keep_inside();

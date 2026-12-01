@@ -170,8 +170,8 @@ final class PhotoFlow {
         app.showSheet(FLOW, title, 0, content -> {
             content.addView(ui.body(purpose == Mode.CLOSET ? "Photograph clothes in good light." :
                 "Use a full-length photo with the outfit in view."));
-            ui.add(content, app.primary("Take a photo", "camera", this::camera), 12);
-            ui.add(content, app.secondary(purpose == Mode.CLOSET ? "Choose photos" : "Choose a photo", "photo", this::library), 8);
+            ui.add(content, app.components.primary("Take a photo", "camera", this::camera), 12);
+            ui.add(content, app.components.secondary(purpose == Mode.CLOSET ? "Choose photos" : "Choose a photo", "photo", this::library), 8);
         });
     }
 
@@ -328,13 +328,13 @@ final class PhotoFlow {
     private void analysisError(String message) {
         app.showSheet(FLOW, "Couldn’t analyze photo", 0, content -> {
             content.addView(ui.body(message));
-            ui.add(content, app.primary("Try again", "spark", this::analyze), 12);
-            if (files.size() > 1) ui.add(content, app.secondary("Skip this photo", null, () -> {
+            ui.add(content, app.components.primary("Try again", "spark", this::analyze), 12);
+            if (files.size() > 1) ui.add(content, app.components.secondary("Skip this photo", null, () -> {
                 unread++;
                 processed++;
                 analyze();
             }), 8);
-            if (purpose != Mode.CHECK) ui.add(content, app.secondary("Choose a clothing type", "grid", () ->
+            if (purpose != Mode.CHECK) ui.add(content, app.components.secondary("Choose a clothing type", "grid", () ->
                 chooseType("", type -> {
                     pieces.add(new Detection(type, "White", Garments.WHITE, files.get(processed)));
                     processed++;
@@ -347,8 +347,8 @@ final class PhotoFlow {
         if (pieces.isEmpty()) {
             app.showSheet(FLOW, "No clothes found", 0, content -> {
                 content.addView(ui.body("Try a brighter photo with the clothes in view."));
-                ui.add(content, app.primary("Choose another photo", "camera", () -> choose(purpose)), 12);
-                if (!files.isEmpty()) ui.add(content, app.secondary("Choose a clothing type", "grid", () ->
+                ui.add(content, app.components.primary("Choose another photo", "camera", () -> choose(purpose)), 12);
+                if (!files.isEmpty()) ui.add(content, app.components.secondary("Choose a clothing type", "grid", () ->
                     chooseType("", type -> {
                         pieces.add(new Detection(type, "White", Garments.WHITE, files.get(0)));
                         review();
@@ -363,14 +363,14 @@ final class PhotoFlow {
             for (int index = 0; index < pieces.size(); index++)
                 previews.add(pieces.get(index).piece(Integer.toString(index), null));
             int selected = (int) pieces.stream().filter(piece -> piece.include).count();
-            View save = app.primary(closet ? "Add " + selected + (selected == 1 ? " piece" : " pieces") :
+            View save = app.components.primary(closet ? "Add " + selected + (selected == 1 ? " piece" : " pieces") :
                 purpose == Mode.BOARD ? "Add to board" : "Open in Studio", "check", this::savePieces);
             ui.enable(save, selected > 0);
             ui.add(content, save, 7);
             LinearLayout grid = ui.column();
-            app.grid(grid, previews, 3, preview -> {
+            app.components.grid(grid, previews, 3, preview -> {
                 Detection piece = pieces.get(Integer.parseInt(preview.id));
-                return app.product(preview, piece.include, 90, () -> reviewPiece(piece, null));
+                return app.components.product(preview, piece.include, 90, () -> reviewPiece(piece, null));
             }, false);
             ui.add(content, grid, 12);
         });
@@ -379,27 +379,27 @@ final class PhotoFlow {
     private void reviewPiece(Detection piece, Wardrobe.Piece original) {
         app.showSheet(FLOW, original == null ? "Review piece" : "Edit piece", 1, content -> {
             LinearLayout preview = ui.row();
-            View template = app.image(piece.type.asset(piece.hex), "", 119, false);
+            View template = app.components.image(piece.type.asset(piece.hex), "", 119, false);
             if (piece.file.isEmpty()) preview.addView(template, ui.match());
-            else ui.equal(preview, app.image("", piece.file, 119, false), template, 8);
+            else ui.equal(preview, app.components.image("", piece.file, 119, false), template, 8);
             content.addView(preview, ui.match());
-            ui.add(content, app.actionLine(piece.type.name, "hanger", () -> chooseType("", type -> {
+            ui.add(content, app.components.actionLine(piece.type.name, "hanger", () -> chooseType("", type -> {
                 piece.type = type;
                 reviewPiece(piece, original);
             }, () -> reviewPiece(piece, original))), 9);
-            ui.add(content, app.actionLine(piece.color, "filter", () -> app.choiceDialog("Color", COLORS, color -> {
+            ui.add(content, app.components.actionLine(piece.color, "filter", () -> app.components.choiceDialog("Color", COLORS, color -> {
                 piece.color = color;
                 piece.hex = HEX[COLORS.indexOf(color)];
                 reviewPiece(piece, original);
             })), 8);
-            ui.add(content, app.primary(original == null ? "Done" : "Save piece", "check", () -> {
+            ui.add(content, app.components.primary(original == null ? "Done" : "Save piece", "check", () -> {
                 if (original == null) review();
                 else {
                     app.wardrobe.put(piece.piece(original.id, original));
                     if (app.saveState("Piece updated")) { app.closeSheet(); app.refresh(); }
                 }
             }), 10);
-            if (original == null) ui.add(content, app.secondary(piece.include ? "Skip this piece" : "Include this piece",
+            if (original == null) ui.add(content, app.components.secondary(piece.include ? "Skip this piece" : "Include this piece",
                 piece.include ? "close" : "plus", () -> { piece.include = !piece.include; review(); }), 8);
         });
     }
@@ -407,8 +407,8 @@ final class PhotoFlow {
     private void chooseType(String initial, Consumer<Garments.Type> select, Runnable back) {
         app.showSheet(FLOW, "Choose clothing type", 0, content -> {
             LinearLayout results = ui.column();
-            ui.add(content, app.search("Search clothing types", initial, query -> typeResults(results, query, select)), 0);
-            ui.add(content, app.secondary("Back", "back", back), 6);
+            ui.add(content, app.components.search("Search clothing types", initial, query -> typeResults(results, query, select)), 0);
+            ui.add(content, app.components.secondary("Back", "back", back), 6);
             ui.add(content, results, 9);
             typeResults(results, initial, select);
         });
@@ -419,12 +419,12 @@ final class PhotoFlow {
         List<Garments.Type> types = app.garments.search("All", query);
         if (types.isEmpty()) results.addView(ui.body("No matching clothing types."));
         else for (Garments.Type type : types.subList(0, Math.min(18, types.size())))
-            ui.add(results, app.actionLine(type.name, "hanger", () -> select.accept(type)), 6);
+            ui.add(results, app.components.actionLine(type.name, "hanger", () -> select.accept(type)), 6);
     }
 
     private void savePieces() {
         List<Wardrobe.Piece> added = new ArrayList<>();
-        int limit = purpose == Mode.OUTFIT ? Studio.CAPACITY : purpose == Mode.BOARD ? app.studio.remaining() : Integer.MAX_VALUE;
+        int limit = purpose == Mode.OUTFIT ? BoardRules.PIECE_LIMIT : purpose == Mode.BOARD ? app.studio.remaining() : Integer.MAX_VALUE;
         long count = pieces.stream().filter(piece -> piece.include).count();
         if (count > limit) {
             app.notifyUser("There’s room for " + limit + (limit == 1 ? " more piece." : " more pieces. Skip extra pieces."));
@@ -447,22 +447,22 @@ final class PhotoFlow {
     void piece(Wardrobe.Piece piece) {
         if (piece == null) return;
         app.showSheet("pieceDetail", piece.name, 1, content -> {
-            content.addView(app.image(piece.asset, piece.photo, 196, false), ui.match());
+            content.addView(app.components.image(piece.asset, piece.photo, 196, false), ui.match());
             ui.add(content, ui.body(piece.category + "  ·  " + piece.color), 8);
             if (!piece.photo.isEmpty() && app.garments.templateForAsset(piece.asset) != null)
-                ui.add(content, app.secondary("View original photo", "photo", () ->
+                ui.add(content, app.components.secondary("View original photo", "photo", () ->
                     app.showSheet("sourcePhoto", piece.name, 0, photo ->
-                        photo.addView(app.image("", piece.photo, 330, false), ui.match()))), 9);
+                        photo.addView(app.components.image("", piece.photo, 330, false), ui.match()))), 9);
             LinearLayout first = ui.row();
-            ui.equal(first, app.primary("Style this piece", "spark", () -> app.studio.openIdeas(piece.id)),
-                app.secondary(piece.favorite ? "Unfavorite" : "Favorite", piece.favorite ? "heartFill" : "heart", () -> {
+            ui.equal(first, app.components.primary("Style this piece", "spark", () -> app.studio.openIdeas(piece.id)),
+                app.components.secondary(piece.favorite ? "Unfavorite" : "Favorite", piece.favorite ? "heartFill" : "heart", () -> {
                     Wardrobe.Piece updated = piece.copy(piece.sample, !piece.favorite);
                     app.wardrobe.put(updated);
                     if (app.saveState(piece.favorite ? "Favorite removed" : "Piece favorited")) piece(updated);
                 }), 8);
             ui.add(content, first, 9);
             LinearLayout second = ui.row();
-            second.addView(app.secondary("Edit details", null, () -> editPiece(piece)), new LinearLayout.LayoutParams(0, -2, 1));
+            second.addView(app.components.secondary("Edit details", null, () -> editPiece(piece)), new LinearLayout.LayoutParams(0, -2, 1));
             second.addView(ui.button("Remove", "trash", ui.white, ui.danger, false, () -> remove(piece)),
                 new LinearLayout.LayoutParams(0, -2, 1));
             ui.add(content, second, 8);
@@ -495,9 +495,9 @@ final class PhotoFlow {
         check = item;
         checkSaved = saved;
         app.showSheet(FLOW, item.name, 1, content -> {
-            content.addView(app.image("", item.photo, 224, false), ui.match());
+            content.addView(app.components.image("", item.photo, 224, false), ui.match());
             ui.add(content, ui.body(item.note), 10);
-            if (saved) ui.add(content, app.secondary("Delete check", "trash", () -> app.confirm("Delete this check?", "", "Delete check", () -> {
+            if (saved) ui.add(content, app.components.secondary("Delete check", "trash", () -> app.confirm("Delete this check?", "", "Delete check", () -> {
                 app.wardrobe.checks.removeIf(existing -> existing.id.equals(item.id));
                 if (app.saveState("Check deleted")) {
                     if (!app.wardrobe.usesPhoto(item.photo)) app.photos.delete(item.photo);
@@ -505,11 +505,10 @@ final class PhotoFlow {
                     app.refresh();
                 }
             })), 11);
-            else ui.add(content, app.primary("Save outfit check", "check", () -> {
+            else ui.add(content, app.components.primary("Save outfit check", "check", () -> {
                 app.wardrobe.checks.add(0, item);
                 if (app.saveState("Outfit check saved")) {
-                    app.screens.section = "Checks";
-                    app.navigate(1);
+                    app.screens.showChecks();
                 }
             }), 12);
         });

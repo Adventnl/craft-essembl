@@ -7,42 +7,7 @@ use std::{
 };
 
 const HOST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fitting-room-native"));
-const SITE: &[(&str, &[u8])] = &[
-    ("index.html", include_bytes!("../web/index.html")),
-    ("style.css", include_bytes!("../web/style.css")),
-    ("stylist.js", include_bytes!("../web/stylist.js")),
-    ("app.js", include_bytes!("../web/app.js")),
-    (
-        "pieces/jacket.webp",
-        include_bytes!("../web/pieces/jacket.webp"),
-    ),
-    (
-        "pieces/sweater.webp",
-        include_bytes!("../web/pieces/sweater.webp"),
-    ),
-    (
-        "pieces/jeans.webp",
-        include_bytes!("../web/pieces/jeans.webp"),
-    ),
-    (
-        "pieces/sneakers.webp",
-        include_bytes!("../web/pieces/sneakers.webp"),
-    ),
-    ("pieces/bag.webp", include_bytes!("../web/pieces/bag.webp")),
-    (
-        "pieces/watch.webp",
-        include_bytes!("../web/pieces/watch.webp"),
-    ),
-    ("pieces/tee.webp", include_bytes!("../web/pieces/tee.webp")),
-    (
-        "pieces/trousers.webp",
-        include_bytes!("../web/pieces/trousers.webp"),
-    ),
-    (
-        "pieces/loafers.webp",
-        include_bytes!("../web/pieces/loafers.webp"),
-    ),
-];
+const SITE: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/web-assets.rs"));
 
 pub fn launch(screenshot: Option<&Path>, legacy: &Path) -> io::Result<()> {
     let timestamp = SystemTime::now()
@@ -54,9 +19,12 @@ pub fn launch(screenshot: Option<&Path>, legacy: &Path) -> io::Result<()> {
     fs::DirBuilder::new().mode(0o700).create(&directory)?;
 
     let result = (|| {
-        fs::create_dir(directory.join("pieces"))?;
         for (name, bytes) in SITE {
-            fs::write(directory.join(name), bytes)?;
+            let target = directory.join(name);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(target, bytes)?;
         }
         let host = directory.join("fitting-room-native");
         fs::write(&host, HOST)?;

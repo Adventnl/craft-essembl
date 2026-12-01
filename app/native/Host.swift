@@ -130,6 +130,13 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
             return
         }
         switch kind {
+        case "board-rules", "sample-catalog":
+            do {
+                let data = try Data(contentsOf: site.appendingPathComponent("\(kind).json"))
+                reply(try JSONSerialization.jsonObject(with: data), nil)
+            } catch {
+                reply(nil, "Could not load app data.")
+            }
         case "load":
             do {
                 if screenshot != nil {
