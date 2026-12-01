@@ -24,10 +24,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public final class MainActivity extends Activity {
-    private static final String[] DESTINATIONS = {"Today", "Wardrobe", "Studio", "Shop"};
-    private static final String[] NAV_ICONS = {"today", "hanger", "studio", "shop"};
+    private static final String[] DESTINATIONS = {"Today", "Wardrobe", "Studio", "Catalog"};
+    private static final String[] NAV_ICONS = {"today", "hanger", "studio", "grid"};
     Ui ui;
     Photos photos;
+    Garments garments;
+    Stylist stylist;
     Wardrobe wardrobe;
     Screens screens;
     Studio studio;
@@ -50,7 +52,9 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ui = new Ui(this);
-        photos = new Photos(this);
+        garments = new Garments(this);
+        photos = new Photos(this, garments);
+        stylist = new Stylist(this);
         wardrobe = new Wardrobe(this);
         screens = new Screens(this);
         studio = new Studio(this);
@@ -107,17 +111,16 @@ public final class MainActivity extends Activity {
         notice.setMargins(ui.dp(16), 0, ui.dp(16), ui.dp(wide ? 14 : 82));
         root.addView(noticeHolder, notice);
         setContentView(root);
-        boolean dark = (getResources().getConfiguration().uiMode & 0x30) == 0x20;
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(dark ? 0 : mask, mask);
+                controller.setSystemBarsAppearance(mask, mask);
             }
         } else {
             int layout = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-            if (!dark) layout |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             getWindow().getDecorView().setSystemUiVisibility(layout);
         }
         root.requestApplyInsets();
@@ -140,6 +143,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         photoFlow.destroy();
+        stylist.close();
         super.onDestroy();
     }
 
@@ -381,8 +385,9 @@ public final class MainActivity extends Activity {
 
     void quick() {
         showSheet("quick", "Quick actions", 0, content -> {
-            content.addView(actionLine("Add clothes", "camera", () -> photoFlow.choose("closet")));
-            ui.add(content, actionLine("Check my outfit", "photo", () -> photoFlow.choose("check")), 8);
+            content.addView(actionLine("Add clothes", "camera", () -> photoFlow.choose(PhotoFlow.Mode.CLOSET)));
+            ui.add(content, actionLine("Make an outfit from a photo", "studio", () -> photoFlow.choose(PhotoFlow.Mode.OUTFIT)), 8);
+            ui.add(content, actionLine("Check my outfit", "photo", () -> photoFlow.choose(PhotoFlow.Mode.CHECK)), 8);
             ui.add(content, actionLine("Get outfit ideas", "spark", () -> studio.openIdeas("")), 8);
         });
     }
@@ -480,6 +485,7 @@ public final class MainActivity extends Activity {
     View image(String asset, String file, int height, boolean cropped) {
         android.graphics.Bitmap bitmap = photos.bitmap(asset, file);
         FrameLayout frame = new FrameLayout(this);
+        if (garments.templateForAsset(asset) != null) file = "";
         frame.setBackground(ui.shape(file.isEmpty() && bitmap != null ? ui.canvas : ui.panel, 13));
         frame.setClipToOutline(true);
         frame.setMinimumHeight(ui.dp(height));
@@ -513,9 +519,11 @@ public final class MainActivity extends Activity {
         TextView name = ui.text(piece.name, 12, 700, ui.ink);
         name.setPadding(ui.dp(5),0,ui.dp(5),0);
         ui.add(card, name, 7);
-        TextView detail = ui.text(piece.brand.isEmpty() ? piece.color : piece.brand, 11, 470, ui.muted);
-        detail.setPadding(ui.dp(5),0,ui.dp(5),0);
-        ui.add(card, detail, 4);
+        if (!piece.brand.isEmpty() || !piece.color.isEmpty()) {
+            TextView detail = ui.text(piece.brand.isEmpty() ? piece.color : piece.brand, 11, 470, ui.muted);
+            detail.setPadding(ui.dp(5),0,ui.dp(5),0);
+            ui.add(card, detail, 4);
+        }
         ui.activate(card, piece.name, selected ? ui.tint : ui.white, 15, selected ? ui.olive : ui.line, action);
         card.setSelected(selected);
         return card;
@@ -570,6 +578,11 @@ public final class MainActivity extends Activity {
         }
         scroll.addView(row, new FrameLayout.LayoutParams(-2,-2));
         return scroll;
+    }
+
+    void choiceDialog(String title, List<String> options, Consumer<String> choose) {
+        new android.app.AlertDialog.Builder(this).setTitle(title)
+            .setItems(options.toArray(new String[0]), (dialog, index) -> choose.accept(options.get(index))).show();
     }
 
     View choice(String current, List<String> choices, Consumer<String> onSelect) {

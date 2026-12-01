@@ -873,8 +873,7 @@ impl Studio {
         ui.add_space(7.0);
         let board_height = (ui.available_height() - 76.0)
             .min(ui.available_width() / model::BOARD_ASPECT)
-            .min(570.0)
-            .max(190.0);
+            .clamp(190.0, 570.0);
         let (board, response) = ui.allocate_exact_size(
             vec2(board_height * model::BOARD_ASPECT, board_height),
             Sense::click_and_drag(),

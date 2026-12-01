@@ -87,7 +87,7 @@ let cameraStream;
 let cameraRequest = 0;
 let loadingImage = 0;
 let statusTimer;
-let dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(new Date());
+const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(new Date());
 
 function database() {
   return new Promise((resolve, reject) => {
@@ -114,7 +114,8 @@ async function browserStore(key, value) {
 }
 
 function normalize(saved) {
-  if (!Array.isArray(saved?.pieces)) return state;
+  if (saved == null) return state;
+  if (!Array.isArray(saved.pieces)) throw new Error("Missing wardrobe pieces");
   return {
     pieces: saved.pieces.filter(piece => piece && piece.id != null).map(piece => ({
       ...piece, id: String(piece.id), photo: safePhoto(piece.photo),
@@ -122,14 +123,17 @@ function normalize(saved) {
       color: validOption(piece.color, colors, "Chalk"), occasion: validOption(piece.occasion, occasions, "Everyday"),
       tags: Array.isArray(piece.tags) ? piece.tags.filter(tag => Object.hasOwn(styles, tag)) : [],
     })),
-    outfits: (Array.isArray(saved.outfits) ? saved.outfits : []).filter(outfit => Array.isArray(outfit.layout)).map(outfit => ({
+    outfits: (Array.isArray(saved.outfits) ? saved.outfits : []).filter(outfit => Array.isArray(outfit?.layout)).map(outfit => ({
       ...outfit, id: String(outfit.id), name: clean(outfit.name, 60),
       occasion: validOption(outfit.occasion, occasions, "Everyday"),
       layout: outfit.layout.filter(slot => slot && (slot.id ?? slot.piece) != null).slice(0, 14).map(slot => keepInside({
         id: String(slot.id ?? slot.piece), x: slot.x, y: slot.y, w: slot.w ?? slot.width, h: slot.h ?? slot.height,
       })),
     })),
-    checks: Array.isArray(saved.checks) ? saved.checks : [], folders: Array.isArray(saved.folders) ? saved.folders : [],
+    checks: (Array.isArray(saved.checks) ? saved.checks : []).filter(check => check?.id != null).map(check => ({
+      ...check, id: String(check.id), photo: safePhoto(check.photo),
+    })),
+    folders: Array.isArray(saved.folders) ? saved.folders : [],
     profile: {
       styles: Array.isArray(saved.profile?.styles) ? saved.profile.styles.filter(style => Object.hasOwn(styles, style)) : [],
       brands: Array.isArray(saved.profile?.brands) ? saved.profile.brands.map(brand => clean(brand, 40)).filter(Boolean) : [],
@@ -163,12 +167,9 @@ async function change(update, message) {
   try {
     return await work;
   } catch {
-    if (sheet.open && $(".error")) {
-      $(".error").hidden = false;
-      $(".error").textContent = "Couldn’t save your changes. Check available space and try again.";
-    } else {
-      announce("Couldn’t save your changes. Check available space and try again.");
-    }
+    const error = "Couldn’t save your changes. Check available space and try again.";
+    if (sheet.open) sheetError(error);
+    else announce(error);
     return false;
   } finally {
     --savingCount;
@@ -367,8 +368,9 @@ function show(type, title, content) {
 }
 
 function sheetError(message) {
-  $(".error").textContent = message;
-  $(".error").hidden = false;
+  const error = sheet.querySelector(".error");
+  error.textContent = message;
+  error.hidden = false;
 }
 
 function photoChoice(purpose) {

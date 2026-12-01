@@ -15,18 +15,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
 final class Wardrobe {
-    static final List<String> CATEGORIES = Arrays.asList("Tops", "Bottoms", "Outerwear", "Shoes", "Headwear", "Accessories");
-    static final List<String> COLORS = Arrays.asList("Ivory", "Black", "Blue", "Olive", "Brown", "Beige", "Burgundy", "Gray");
+    static final List<String> CATEGORIES = Arrays.asList("Tops", "Bottoms", "Outerwear", "Shoes", "Headwear", "Accessories", "One-pieces", "Intimates");
     static final List<String> OCCASIONS = Arrays.asList("Everyday", "Work", "Evening", "Outdoors");
     static final List<String> STYLES = Arrays.asList("Minimal", "Classic", "Streetwear", "Soft tailoring", "Vintage", "Sporty");
     static final List<String> BRANDS = Arrays.asList("Acne Studios", "Adidas", "A.P.C.", "Arket", "ASOS", "Carhartt WIP",
@@ -42,8 +39,6 @@ final class Wardrobe {
         sample(7, "Washed cotton tee", "Tops", "Burgundy", "Everyday", "tee", "Streetwear", "Sporty", "Vintage"),
         sample(8, "Pleated trousers", "Bottoms", "Beige", "Work", "trousers", "Soft tailoring", "Minimal", "Classic"),
         sample(9, "Penny loafers", "Shoes", "Brown", "Evening", "loafers", "Classic", "Soft tailoring", "Vintage"));
-    private static final List<String> CORE = Arrays.asList("Tops", "Bottoms", "Shoes");
-    private static final Set<String> NEUTRALS = new HashSet<>(Arrays.asList("Ivory", "Black", "Blue", "Beige", "Gray"));
 
     static final class Piece {
         final String id, name, category, color, occasion, brand, asset, photo;
@@ -67,7 +62,7 @@ final class Wardrobe {
 
         Piece(JSONObject j) {
             this(j.optString("id"), j.optString("name"), option(j.optString("category"), CATEGORIES),
-                option(j.optString("color"), COLORS), option(j.optString("occasion"), OCCASIONS),
+                j.optString("color", "Ivory"), option(j.optString("occasion"), OCCASIONS),
                 j.optString("brand"), j.optString("asset"), j.optString("photo"), strings(j.optJSONArray("tags")),
                 j.optBoolean("sample"), j.optBoolean("favorite"));
         }
@@ -197,10 +192,11 @@ final class Wardrobe {
     private final AtomicFile file;
     private boolean readable = true;
     private JSONObject committed;
-    List<Piece> pieces = new ArrayList<>(CATALOG);
+    List<Piece> pieces = new ArrayList<>();
     List<Outfit> outfits = new ArrayList<>();
     List<Check> checks = new ArrayList<>();
     Profile profile = new Profile();
+    StyleMemory memory = new StyleMemory();
 
     Wardrobe(Context context) {
         file = new AtomicFile(new File(context.getFilesDir(), "wardrobe.json"));
@@ -241,13 +237,14 @@ final class Wardrobe {
         for (Piece piece : pieces) clothes.put(piece.json());
         for (Outfit outfit : outfits) looks.put(outfit.json());
         for (Check check : checks) feedback.put(check.json());
-        return new JSONObject().put("pieces", clothes).put("outfits", looks).put("checks", feedback).put("profile", profile.json());
+        return new JSONObject().put("pieces", clothes).put("outfits", looks).put("checks", feedback).put("profile", profile.json()).put("styleFeedback", memory.json());
     }
 
     private void restore(JSONObject j) {
         pieces = decode(j.optJSONArray("pieces"), Piece::new);
         outfits = decode(j.optJSONArray("outfits"), Outfit::new);
         checks = decode(j.optJSONArray("checks"), Check::new);
+        memory = new StyleMemory(j.optJSONArray("styleFeedback"));
         profile = new Profile(j.optJSONObject("profile") == null ? new JSONObject() : j.optJSONObject("profile"));
     }
 
@@ -279,82 +276,8 @@ final class Wardrobe {
         List<Piece> owned = new ArrayList<>();
         for (Piece piece : pieces) if (!piece.sample) owned.add(piece);
         Piece pinned = piece(pin);
-        return owned.isEmpty() || (pinned != null && pinned.sample) ? pieces : owned;
-    }
-
-    List<List<Piece>> ideas(String occasion, boolean cool, String pin) {
-        Piece pinned = piece(pin);
-        List<Piece> available = new ArrayList<>(forStyling(pin));
-        if (pinned != null && !available.contains(pinned)) available.add(pinned);
-        List<String> roles = new ArrayList<>(CORE);
-        if (cool) roles.add("Outerwear");
-        if (pinned != null && !roles.contains(pinned.category)) roles.add(pinned.category);
-
-        List<Match> matches = new ArrayList<>();
-        matches.add(new Match(new ArrayList<>(), 0));
-        for (String role : roles) {
-            List<Piece> pool = new ArrayList<>();
-            if (pinned != null && role.equals(pinned.category)) pool.add(pinned);
-            else for (Piece piece : available) if (piece.category.equals(role)) pool.add(piece);
-            pool.sort(Comparator.comparingDouble(piece -> -score(piece, occasion)));
-            if (pool.isEmpty()) continue;
-
-            List<Match> next = new ArrayList<>();
-            for (Match entry : matches) for (Piece piece : pool.subList(0, Math.min(7, pool.size()))) {
-                boolean clash = !NEUTRALS.contains(piece.color) && entry.pieces.stream()
-                    .anyMatch(other -> !NEUTRALS.contains(other.color) && !other.color.equals(piece.color));
-                List<Piece> combined = new ArrayList<>(entry.pieces);
-                combined.add(piece);
-                next.add(new Match(combined, entry.score + score(piece, occasion) - (clash ? 2 : 0)));
-            }
-            next.sort(Comparator.comparingDouble(match -> -match.score));
-            matches = next.subList(0, Math.min(24, next.size()));
-        }
-
-        List<List<Piece>> results = new ArrayList<>();
-        for (Match match : matches) if (!match.pieces.isEmpty() && results.size() < 20) results.add(match.pieces);
-        return results;
-    }
-
-    private static final class Match {
-        final List<Piece> pieces;
-        final double score;
-        Match(List<Piece> pieces, double score) { this.pieces = pieces; this.score = score; }
-    }
-
-    private double score(Piece piece, String occasion) {
-        double score = piece.occasion.equals(occasion) ? 3 : piece.occasion.equals("Everyday") ? 1 : -1;
-        if (piece.favorite) score += 1;
-        if (profile.brands.contains(piece.brand)) score += 2;
-        for (String tag : piece.tags) if (profile.styles.contains(tag)) score += 2.5;
-        for (Map.Entry<Integer, Integer> entry : profile.votes.entrySet()) {
-            for (int index : VOTE_LOOKS[entry.getKey()]) {
-                Piece votePiece = CATALOG.get(index - 1);
-                if (votePiece.color.equals(piece.color)) score += entry.getValue() * .2;
-                for (String tag : votePiece.tags) if (piece.tags.contains(tag)) score += entry.getValue() * .35;
-            }
-        }
-        return score;
-    }
-
-    static String name(List<Piece> look, String occasion) {
-        Piece top = null, bottom = null;
-        for (Piece piece : look) {
-            if (piece.category.equals("Tops")) top = piece;
-            if (piece.category.equals("Bottoms")) bottom = piece;
-        }
-        if (top == null || bottom == null) return occasion + " layers";
-        String leading = bottom.name.toLowerCase(Locale.ROOT).contains("jeans") ? "Denim" : bottom.color;
-        return leading + " & " + top.color.toLowerCase(Locale.ROOT);
-    }
-
-    static String outfitTip(List<Piece> look, boolean cool) {
-        if (look.isEmpty()) return "Add a piece to get a styling suggestion.";
-        String first = look.get(0).name.toLowerCase(Locale.ROOT);
-        if (look.size() < 2) return "Pair the " + first + " with a contrasting neutral.";
-        String second = look.get(1).name.toLowerCase(Locale.ROOT);
-        return "Start with the " + first + " and " + second + ". " +
-            (cool ? "Keep a layer handy if you’ll be outside." : "Keep your outer layer light.");
+        if (pinned != null && pinned.sample) owned.add(pinned);
+        return owned;
     }
 
     static Slot first(Piece piece) {
@@ -411,7 +334,7 @@ final class Wardrobe {
 
     private static int rank(Piece piece) {
         switch (piece.category) {
-            case "Tops": case "Outerwear": return 0;
+            case "Tops": case "Outerwear": case "One-pieces": return 0;
             case "Bottoms": return 1;
             case "Shoes": return 2;
             default: return 3;
@@ -438,6 +361,11 @@ final class Wardrobe {
             if (!value.isEmpty()) list.add(value);
         }
         return list;
+    }
+
+    boolean usesPhoto(String file) {
+        return pieces.stream().anyMatch(piece -> piece.photo.equals(file))
+            || checks.stream().anyMatch(check -> check.photo.equals(file));
     }
 
     static String clean(String value, int max) {

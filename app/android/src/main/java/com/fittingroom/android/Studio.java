@@ -1,12 +1,10 @@
 package com.fittingroom.android;
 
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -17,10 +15,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.List;
 
 final class Studio {
-    private static final int CAPACITY = 14;
+    static final int CAPACITY = 14;
     private static final int HISTORY = 40;
     private final MainActivity app;
     private final Ui ui;
@@ -31,7 +33,19 @@ final class Studio {
     Draft board;
     private String ideaOccasion = "Everyday", pin = "";
     private boolean cool = true;
-    private int ideaIndex;
+    private int ideaIndex, ideaRequest;
+    private final List<Idea> suggestions = new ArrayList<>();
+
+    private static final class Idea {
+        final String title, note;
+        final List<Wardrobe.Piece> pieces;
+
+        Idea(String title, String note, List<Wardrobe.Piece> pieces) {
+            this.title = title;
+            this.note = note;
+            this.pieces = pieces;
+        }
+    }
 
     Studio(MainActivity app) { this.app = app; ui = app.ui; }
 
@@ -107,31 +121,13 @@ final class Studio {
         if (board != null) { drawBoard(page); return; }
         page.addView(app.pageTitle("Studio", null));
 
-        LinearLayout check = ui.column();
-        check.setPadding(ui.dp(16),ui.dp(16),ui.dp(16),ui.dp(15));
-        check.setBackground(ui.shape(ui.olive, 19));
-        LinearLayout headline = ui.row();
-        TextView title = ui.text("Check what you’re wearing", 27, 735, ui.onOlive);
-        title.setAccessibilityHeading(true);
-        headline.addView(title, new LinearLayout.LayoutParams(0,-2,1));
-        FrameLayout graphic = new FrameLayout(app);
-        graphic.setBackground(ui.shape(ui.yellow, 16));
-        graphic.addView(new Glyph(app, "camera", Color.rgb(42,64,44), 29), new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(ui.dp(63),ui.dp(63));
-        tile.setMarginStart(ui.dp(12));
-        headline.addView(graphic, tile);
-        check.addView(headline, ui.match());
-        TextView caption = ui.text("Get a styling suggestion from an outfit photo.", 13, 485, ui.onOlive);
-        ui.add(check, caption, 9);
-        ui.add(check, ui.button("Take a photo", "camera", ui.white, ui.ink, false, () -> app.photoFlow.choose("check")), 13);
-        ui.add(page, check, 17);
-
-        ui.add(page, app.sectionTitle("Make an outfit"), 23);
-        LinearLayout actions = ui.row();
-        ui.equal(actions, app.screens.tool("Outfit ideas", "spark", ui.tint, () -> openIdeas("")),
-            app.screens.tool("Pick pieces", "hanger", ui.peach, () -> { request(null, false); if (board != null && !board.dirty) picker(false); }), 9);
-        ui.add(page, actions, 10);
-        ui.add(page, app.actionLine("Studio guide", "grid", app.style::startGuide), 14);
+        ui.add(page, app.primary("Make an outfit from a photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.OUTFIT)), 14);
+        ui.add(page, app.actionLine("Get outfit ideas", "spark", () -> openIdeas("")), 8);
+        ui.add(page, app.actionLine("Pick wardrobe pieces", "hanger", () -> {
+            request(null, false);
+            if (board != null && !board.dirty) picker(false);
+        }), 8);
+        ui.add(page, app.actionLine("Check my outfit", "photo", () -> app.photoFlow.choose(PhotoFlow.Mode.CHECK)), 8);
         if (!app.wardrobe.outfits.isEmpty())
             ui.add(page, app.actionLine("Saved outfits", "heart", () -> { app.screens.section = "Outfits"; app.navigate(1); }), 14);
     }
@@ -190,8 +186,10 @@ final class Studio {
         boardArrival = false;
 
         LinearLayout primary = ui.row();
-        ui.equal(primary, app.primary("Add pieces", "plus", () -> picker(false)),
-            app.secondary("Outfit ideas", "spark", () -> openIdeas("")), 8);
+        ui.equal(primary, app.primary("Add from photo", "camera", () -> {
+            if (remaining() == 0) app.notifyUser("The board is full. Remove or swap a piece.");
+            else app.photoFlow.choose(PhotoFlow.Mode.BOARD);
+        }), app.secondary("Pick pieces", "hanger", () -> picker(false)), 8);
         ui.add(page, primary, 10);
         tools = ui.column();
         ui.add(page, tools, 8);
@@ -310,11 +308,11 @@ final class Studio {
         int selected = index(board.selected);
         Wardrobe.Piece old = swap && selected >= 0 ? app.wardrobe.piece(board.selected) : null;
         List<Wardrobe.Piece> available = new ArrayList<>();
-        for (Wardrobe.Piece piece : app.wardrobe.pieces) if (index(piece.id) < 0) available.add(piece);
+        for (Wardrobe.Piece piece : app.wardrobe.pieces) if (!piece.sample && index(piece.id) < 0) available.add(piece);
         if (old != null) available.sort((a,b) -> Boolean.compare(b.category.equals(old.category), a.category.equals(old.category)));
         app.showSheet("boardPicker", swap ? "Swap a piece" : "Add pieces", 0, content -> {
             if (available.isEmpty()) content.addView(app.empty("hanger", "No more pieces", "Add clothes to expand your wardrobe.",
-                app.primary("Add clothes", "camera", () -> app.photoFlow.choose("closet"))));
+                app.primary("Add from photo", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.BOARD))));
             else app.grid(content, available, app.columns(), item -> app.product(item, false, 94, () -> pick(item, swap)), true);
         });
     }
@@ -418,53 +416,161 @@ final class Studio {
         app.navigate(1);
     }
 
+    int remaining() { return board == null ? 0 : CAPACITY - board.slots.size(); }
+
+    void addCaptured(List<Wardrobe.Piece> pieces) {
+        if (board == null || pieces.size() > remaining()) return;
+        if (board.slots.isEmpty()) commit(Wardrobe.arrange(pieces), true);
+        else {
+            List<Wardrobe.Slot> next = new ArrayList<>(board.slots);
+            for (int i = 0; i < pieces.size(); i++) {
+                int offset = 4 * (i % 3);
+                next.add(new Wardrobe.Slot(pieces.get(i).id, 48 + offset, 48 + offset, 38, 42));
+            }
+            commit(next, true);
+        }
+        app.closeSheet();
+    }
+
+    void fromPhoto(List<Wardrobe.Piece> pieces) {
+        String occasion = app.wardrobe.profile.occasion();
+        request(new Wardrobe.Outfit("", "", occasion, Wardrobe.arrange(pieces)), false);
+    }
+
     void openIdeas(String fromPiece) {
         pin = fromPiece;
         ideaOccasion = board == null ? app.wardrobe.profile.occasion() : board.occasion;
         cool = true;
+        configureIdeas("");
+    }
+
+    private void configureIdeas(String error) {
+        ideaRequest++;
+        suggestions.clear();
         ideaIndex = 0;
-        ideas(0);
+        app.showSheet("ideas", "Outfit ideas", 0, content -> {
+            List<Wardrobe.Piece> available = app.wardrobe.forStyling(pin);
+            if (available.isEmpty()) {
+                content.addView(app.empty("hanger", "No pieces to style", "Add clothes to start building looks.",
+                    app.primary("Add clothes", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.CLOSET))));
+                return;
+            }
+            Wardrobe.Piece pinned = app.wardrobe.piece(pin);
+            if (pinned != null) ui.add(content, ui.body("Style " + pinned.name), 5);
+            if (!app.stylist.paired()) {
+                ui.add(content, ui.body("Connect ChatGPT from your computer to generate outfits."), 8);
+                return;
+            }
+            LinearLayout settings = ui.row();
+            ui.equal(settings, app.choice(ideaOccasion, Wardrobe.OCCASIONS, value -> { ideaOccasion = value; configureIdeas(""); }),
+                app.choice(cool ? "Cool weather" : "Warm weather", Arrays.asList("Cool weather", "Warm weather"),
+                    value -> { cool = value.equals("Cool weather"); configureIdeas(""); }), 8);
+            ui.add(content, settings, 9);
+            if (!error.isEmpty()) ui.add(content, ui.body(error), 9);
+            ui.add(content, app.primary(error.isEmpty() ? "Generate outfits" : "Try again", "spark", () -> generate(available)), 10);
+        });
+    }
+
+    private void generate(List<Wardrobe.Piece> available) {
+        Map<String,Wardrobe.Piece> ids = new HashMap<>();
+        JSONObject request;
+        try {
+            JSONArray inventory = new JSONArray();
+            available.sort(java.util.Comparator.comparing(piece -> !piece.favorite));
+            Wardrobe.Piece pinned = app.wardrobe.piece(pin);
+            List<Wardrobe.Piece> candidates = new ArrayList<>();
+            if (pinned != null) candidates.add(pinned);
+            for (Wardrobe.Piece piece : available) if (!piece.id.equals(pin) && candidates.size() < 180) candidates.add(piece);
+            String pinToken = "";
+            for (Wardrobe.Piece piece : candidates) {
+                String token = Integer.toString(ids.size() + 1);
+                ids.put(token, piece);
+                if (piece.id.equals(pin)) pinToken = token;
+                inventory.put(StyleMemory.describe(piece).put("id", token).put("favorite", piece.favorite));
+            }
+            request = app.wardrobe.memory.context(app.wardrobe).put("wardrobe", inventory)
+                .put("occasion", ideaOccasion).put("weather", cool ? "cool" : "warm").put("pin", pinToken);
+        } catch (JSONException error) {
+            configureIdeas("Couldn’t read the wardrobe. Try again.");
+            return;
+        }
+        int requestId = ++ideaRequest;
+        app.showSheet("ideas", "Creating outfits", 0, content -> {
+            content.addView(ui.body("ChatGPT is styling your wardrobe."));
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setIndeterminate(true);
+            ui.add(content, bar, 8);
+        });
+        app.stylist.ask(Stylist.Action.IDEAS, request, response -> {
+            if (app.isDestroyed() || requestId != ideaRequest || !app.sheetIs("ideas")) return;
+            JSONArray looks = response.optJSONArray("looks");
+            Set<Set<String>> seen = new HashSet<>();
+            suggestions.clear();
+            if (looks != null) for (int index = 0; index < Math.min(5, looks.length()); index++) {
+                JSONObject look = looks.optJSONObject(index);
+                if (look == null || look.optJSONArray("ids") == null) continue;
+                JSONArray keys = look.optJSONArray("ids");
+                if (keys.length() == 0 || keys.length() > CAPACITY) continue;
+                ArrayList<Wardrobe.Piece> pieces = new ArrayList<>();
+                Set<String> used = new HashSet<>();
+                for (int k = 0; k < keys.length(); k++) {
+                    Wardrobe.Piece piece = ids.get(keys.optString(k));
+                    if (piece != null && used.add(piece.id)) pieces.add(piece);
+                }
+                if (pieces.size() != keys.length() || (!pin.isEmpty() && !used.contains(pin)) || !seen.add(used)) continue;
+                String title = Wardrobe.clean(look.optString("title"), 60);
+                String note = Wardrobe.clean(look.optString("note"), 330);
+                if (!title.isEmpty() && !note.isEmpty()) suggestions.add(new Idea(title, note, pieces));
+            }
+            if (suggestions.isEmpty()) configureIdeas("ChatGPT didn’t return a usable outfit. Try again.");
+            else ideas(1);
+        }, error -> {
+            if (!app.isDestroyed() && requestId == ideaRequest && app.sheetIs("ideas")) configureIdeas(error);
+        });
     }
 
     private void ideas(int direction) {
-        List<List<Wardrobe.Piece>> suggestions = app.wardrobe.ideas(ideaOccasion, cool, pin);
-        ideaIndex = Math.max(0, Math.min(ideaIndex, suggestions.size() - 1));
-        app.showSheet("ideas", "Outfit ideas", direction, content -> {
-            LinearLayout settings = ui.row();
-            ui.equal(settings, app.choice(ideaOccasion, Wardrobe.OCCASIONS, value -> { ideaOccasion = value; ideaIndex = 0; ideas(1); }),
-                app.choice(cool ? "Cool weather" : "Warm weather", Arrays.asList("Cool weather", "Warm weather"),
-                    value -> { cool = value.equals("Cool weather"); ideaIndex = 0; ideas(1); }), 8);
-            content.addView(settings, ui.match());
-            if (suggestions.isEmpty()) {
-                content.addView(app.empty("hanger", "No pieces to style", "Add clothes to start building looks.",
-                    app.primary("Add clothes", "camera", () -> app.photoFlow.choose("closet"))));
-                return;
-            }
-            List<Wardrobe.Piece> look = suggestions.get(ideaIndex);
-            Wardrobe.Piece pinned = app.wardrobe.piece(pin);
-            if (pinned != null) ui.add(content, ui.text("With " + pinned.name, 12, 670, ui.muted), 9);
-            OutfitCanvas preview = app.collage(look, true);
-            ui.add(content, preview, 11);
+        if (ideaIndex < 0 || ideaIndex >= suggestions.size()) return;
+        Idea idea = suggestions.get(ideaIndex);
+        app.showSheet("ideas", idea.title, direction, content -> {
+            OutfitCanvas preview = app.collage(idea.pieces, true);
+            ui.add(content, preview, 4);
             preview.getLayoutParams().height = ui.dp(199);
             if (suggestions.size() > 1) preview.setOnTouchListener(new SwipeAction(preview,
                 () -> { if (ideaIndex > 0) { ideaIndex--; ideas(-1); } },
                 () -> { if (ideaIndex + 1 < suggestions.size()) { ideaIndex++; ideas(1); } }));
-            String name = Wardrobe.name(look, ideaOccasion);
-            ui.add(content, ui.heading(name, 24), 10);
-            ui.add(content, ui.body(Wardrobe.outfitTip(look, cool)), 6);
-            LinearLayout controls = ui.row();
-            View previous = ui.iconButton("Previous idea", "back", ui.white, ui.ink, () -> { ideaIndex--; ideas(-1); });
-            ui.enable(previous, ideaIndex > 0);
-            controls.addView(previous);
-            TextView count = ui.text((ideaIndex + 1) + " of " + suggestions.size(), 12, 670, ui.muted);
-            count.setGravity(Gravity.CENTER);
-            controls.addView(count, new LinearLayout.LayoutParams(0,-2,1));
-            View next = ui.iconButton("Next idea", "next", ui.white, ui.ink, () -> { ideaIndex++; ideas(1); });
-            ui.enable(next, ideaIndex + 1 < suggestions.size());
-            controls.addView(next);
-            ui.add(content, controls, 7);
+            ui.add(content, ui.body(idea.note), 8);
+            if (suggestions.size() > 1) {
+                LinearLayout controls = ui.row();
+                View previous = ui.iconButton("Previous idea", "back", ui.white, ui.ink, () -> { ideaIndex--; ideas(-1); });
+                ui.enable(previous, ideaIndex > 0);
+                controls.addView(previous);
+                TextView count = ui.text((ideaIndex + 1) + " of " + suggestions.size(), 12, 670, ui.muted);
+                count.setGravity(Gravity.CENTER);
+                controls.addView(count, new LinearLayout.LayoutParams(0,-2,1));
+                View next = ui.iconButton("Next idea", "next", ui.white, ui.ink, () -> { ideaIndex++; ideas(1); });
+                ui.enable(next, ideaIndex + 1 < suggestions.size());
+                controls.addView(next);
+                ui.add(content, controls, 7);
+            }
             ui.add(content, app.primary("Use this outfit", "arrow", () ->
-                request(new Wardrobe.Outfit("", name, ideaOccasion, Wardrobe.arrange(look)), false)), 6);
+                request(new Wardrobe.Outfit("", idea.title, ideaOccasion, Wardrobe.arrange(idea.pieces)), false)), 8);
+            int vote = app.wardrobe.memory.vote(idea.pieces, ideaOccasion);
+            LinearLayout reactions = ui.row();
+            View like = vote == 1 ? app.primary("Liked", "heartFill", () -> vote(idea, 0)) :
+                app.secondary("Like", "heart", () -> vote(idea, 1));
+            View dislike = vote == -1 ? app.primary("Less like this", "check", () -> vote(idea, 0)) :
+                app.secondary("Less like this", null, () -> vote(idea, -1));
+            ui.equal(reactions, like, dislike, 8);
+            ui.add(content, reactions, 8);
+            ui.add(content, app.secondary("Change occasion or weather", null, () -> configureIdeas("")), 8);
         });
+    }
+
+    private void vote(Idea idea, int rating) {
+        try {
+            app.wardrobe.memory.vote(idea.pieces, ideaOccasion, rating);
+            if (app.saveState("")) ideas(0);
+        } catch (JSONException error) { app.notifyUser("Couldn’t save feedback. Try again."); }
     }
 }

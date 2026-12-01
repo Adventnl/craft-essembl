@@ -21,25 +21,22 @@ import java.util.Map;
 
 final class Ui {
     final Context context;
-    final int surface, white, ink, muted, line, olive, onOlive, tint, panel, canvas, yellow, peach, danger;
+    final int surface, white, ink, muted, line, olive, onOlive, tint, panel, canvas, danger;
     private final Map<Integer, Typeface> fonts = new HashMap<>();
 
     Ui(Context context) {
         this.context = context;
-        boolean dark = (context.getResources().getConfiguration().uiMode & 0x30) == 0x20;
-        surface = color(dark ? "#181D18" : "#F7F6EF");
-        white = color(dark ? "#222923" : "#FFFEF9");
-        ink = color(dark ? "#F3F3E9" : "#19241B");
-        muted = color(dark ? "#BBC5B6" : "#585F51");
-        line = color(dark ? "#465141" : "#DADFD2");
-        olive = color(dark ? "#C1DAA9" : "#304E37");
-        onOlive = color(dark ? "#1E3020" : "#FFFEF6");
-        tint = color(dark ? "#344734" : "#DFE9D5");
-        panel = color(dark ? "#29372B" : "#EBEEE2");
-        canvas = color("#EAEEE1");
-        yellow = color("#E5E8BC");
-        peach = color(dark ? "#48362C" : "#F0E2D2");
-        danger = color(dark ? "#FFB4A5" : "#923E30");
+        surface = color("#FFFFFF");
+        white = surface;
+        ink = color("#19241B");
+        muted = color("#585F51");
+        line = color("#DDE2D9");
+        olive = color("#304E37");
+        onOlive = color("#FFFFFF");
+        tint = color("#DFE9D5");
+        panel = color("#F3F5F1");
+        canvas = color("#F1F3EF");
+        danger = color("#923E30");
         fonts.put(400, context.getResources().getFont(R.font.inter));
     }
 
