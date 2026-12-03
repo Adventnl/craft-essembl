@@ -50,7 +50,8 @@ PROMPTS = {
     "/inspect": (
         "Identify garments in the attached photograph. Omit background objects and a garment if "
         "you cannot see it clearly enough to identify it. Exclude undergarments not visibly displayed. "
-        "A pair of shoes is one item. Return up to eight distinct visible pieces, in visual prominence order. "
+        "A pair of shoes is one item. Exclude bags, watches, jewelry and other accessories. "
+        "Return up to eight distinct visible clothing and footwear pieces, in visual prominence order. "
         "Use the closest available catalog type_id for each. Estimate fabric's representative dominant RGB "
         "color as #RRGGBB (ignore lighting, background and skin), plus a short plain-English color name. "
         "Return an empty array when there is no visible clothing. The catalog follows.\n"
@@ -64,11 +65,12 @@ PROMPTS = {
     "/ideas": (
         "Build up to five distinct, wearable outfits for the occasion and weather, using only exact IDs "
         "in the supplied wardrobe. Honor the pinned item in every look if one is specified. "
-        "Use one top and bottom or one one-piece, with complementary shoes/layers/accessories where available. "
+        "Use one top and bottom or one one-piece, with shoes and a layer if appropriate. "
+        "Never include bags, watches or other accessories. Respect the profile's avoid list. "
         "If the wardrobe is incomplete, suggest a partial outfit using available pieces. "
-        "Use favorite items, saved looks and positive feedback as preferences, and avoid similar looks "
-        "to negative feedback unless the pin requires it. Give each look a short title and one specific "
-        "reason or styling instruction.\n"
+        "Use favorite items and positive feedback as preferences, and avoid looks similar "
+        "to negative feedback unless the pin requires them. Give each look a short title and one specific "
+        "reason or styling instruction that mentions only the selected pieces.\n"
     ),
 }
 
@@ -147,10 +149,24 @@ class Handler(BaseHTTPRequestHandler):
         super().setup()
         self.connection.settimeout(12)
 
+    def status(self):
+        try:
+            result = subprocess.run([self.server.cli, "login", "status"], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, timeout=3, check=True)
+            if b"Logged in using ChatGPT" in result.stdout:
+                self.reply(200, {"connected": True})
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+        self.reply(503, {"error": "Run codex login on the computer, then check the connection again."})
+
     def do_POST(self):
         auth = self.headers.get("Authorization", "").encode()
         if not hmac.compare_digest(auth, b"Bearer " + self.server.token):
             self.reply(401, {"error": "Pair this device with the ChatGPT companion."})
+            return
+        if self.path == "/status":
+            self.status()
             return
         if self.path not in SCHEMAS:
             self.reply(404, {"error": "Unknown request"})

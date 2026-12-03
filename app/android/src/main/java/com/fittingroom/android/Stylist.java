@@ -19,7 +19,7 @@ import org.json.JSONObject;
 
 final class Stylist {
     enum Action {
-        INSPECT("inspect"), CHECK("check"), IDEAS("ideas");
+        INSPECT("inspect"), CHECK("check"), IDEAS("ideas"), STATUS("status");
 
         private final String path;
 
@@ -29,13 +29,20 @@ final class Stylist {
     private static final int MAX_RESPONSE_BYTES = 64 * 1024;
     private final File pairing;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = Executors.newFixedThreadPool(2);
 
     Stylist(MainActivity app) { pairing = new File(app.getNoBackupFilesDir(), "chatgpt-pairing"); }
 
     boolean paired() { return pairing.isFile(); }
 
     void close() { worker.shutdownNow(); }
+
+    void check(Runnable connected, Consumer<String> error) {
+        ask(Action.STATUS, new JSONObject(), response -> {
+            if (response.optBoolean("connected")) connected.run();
+            else error.accept("Restart the companion and check again.");
+        }, error);
+    }
 
     void ask(Action action, JSONObject data, Consumer<JSONObject> result, Consumer<String> error) {
         worker.execute(() -> {
@@ -60,7 +67,7 @@ final class Stylist {
         HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:38471/" + action.path).openConnection();
         try {
             connection.setConnectTimeout(4000);
-            connection.setReadTimeout(130000);
+            connection.setReadTimeout(action == Action.STATUS ? 5000 : 130000);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Authorization", "Bearer " + key);

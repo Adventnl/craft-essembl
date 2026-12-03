@@ -40,7 +40,7 @@ final class PhotoFlow {
 
     private static final int CAMERA = 81, PICKER = 82, MAX_PHOTOS = 8;
     private static final String FLOW = "photoFlow";
-    private static final List<String> COLORS = Arrays.asList("White", "Ivory", "Black", "Navy", "Blue", "Green",
+    static final List<String> COLORS = Arrays.asList("White", "Ivory", "Black", "Navy", "Blue", "Green",
         "Olive", "Brown", "Tan", "Beige", "Burgundy", "Red", "Pink", "Orange", "Yellow", "Purple", "Gray");
     private static final String[] HEX = {"#FFFFFF", "#E9DFCC", "#212124", "#26364E", "#456EB2", "#467453",
         "#646A39", "#734C3A", "#A17553", "#C4AD8C", "#77334D", "#BE4048", "#D889A3", "#D77743", "#DABA54",
@@ -56,6 +56,7 @@ final class PhotoFlow {
     private int generation, processed, unread;
     private Wardrobe.Check check;
     private boolean checkSaved;
+    private String newCategory = "Tops";
 
     private static final class Detection {
         Garments.Type type;
@@ -69,11 +70,9 @@ final class PhotoFlow {
             this.file = file;
         }
 
-        Wardrobe.Piece piece(String id, Wardrobe.Piece original) {
-            return new Wardrobe.Piece(id, type.name, type.category, color, original == null ? "Everyday" : original.occasion,
-                original == null ? "" : original.brand, type.asset(hex), file,
-                original == null ? new ArrayList<>() : original.tags,
-                original != null && original.sample, original != null && original.favorite);
+        Wardrobe.Piece piece(String id) {
+            return new Wardrobe.Piece(id, type.name, type.category, color, "Everyday",
+                "", type.asset(hex), file, java.util.Collections.emptyList(), false, false);
         }
 
         Bundle bundle() {
@@ -95,6 +94,7 @@ final class PhotoFlow {
         state.putBoolean("photoActive", true);
         state.putBoolean("photoWaiting", waiting);
         state.putString("photoPurpose", purpose.savedValue);
+        state.putString("newCategory", newCategory);
         state.putStringArrayList("photoFiles", new ArrayList<>(files));
         state.putInt("photoProcessed", processed);
         state.putInt("photoUnread", unread);
@@ -113,6 +113,7 @@ final class PhotoFlow {
     void restore(Bundle state) {
         if (!state.getBoolean("photoActive")) return;
         purpose = Mode.restore(state.getString("photoPurpose"));
+        newCategory = state.getString("newCategory", "Tops");
         waiting = state.getBoolean("photoWaiting");
         active = true;
         ArrayList<String> restored = state.getStringArrayList("photoFiles");
@@ -131,7 +132,7 @@ final class PhotoFlow {
         if (checkId != null) showCheck(new Wardrobe.Check(checkId, "Outfit check", state.getString("photoCheckFile"),
             state.getString("photoCheckColor"), state.getString("photoCheckNote")), state.getBoolean("photoCheckSaved"));
         else if (files.isEmpty()) showChoice();
-        else if (processed < files.size()) analyze();
+        else if (processed < files.size()) photoReady("");
         else review();
     }
 
@@ -156,22 +157,27 @@ final class PhotoFlow {
         check = null;
     }
 
-    void choose(Mode mode) {
+    void choose(Mode mode) { choose(mode, "Tops"); }
+
+    void choose(Mode mode, String category) {
         if (waiting) return;
         reset();
         purpose = mode;
+        newCategory = category;
         active = true;
         showChoice();
     }
 
     private void showChoice() {
         String title = purpose == Mode.CHECK ? "Check your outfit" :
-            purpose == Mode.CLOSET ? "Add clothes" : "Make an outfit from a photo";
+            purpose == Mode.CLOSET || purpose == Mode.BOARD ? "Add clothes" : "Make an outfit from a photo";
         app.showSheet(FLOW, title, 0, content -> {
-            content.addView(ui.body(purpose == Mode.CLOSET ? "Photograph clothes in good light." :
-                "Use a full-length photo with the outfit in view."));
-            ui.add(content, app.components.primary("Take a photo", "camera", this::camera), 12);
+            content.addView(app.components.primary("Take a photo", "camera", this::camera));
             ui.add(content, app.components.secondary(purpose == Mode.CLOSET ? "Choose photos" : "Choose a photo", "photo", this::library), 8);
+            if (purpose == Mode.CLOSET || purpose == Mode.BOARD)
+                ui.add(content, app.components.secondary("Enter manually", "plus", () -> enter("", this::showChoice, this::finishAdding)), 8);
+            if (purpose == Mode.CHECK) ui.add(content, app.components.secondary("ChatGPT connection", "spark",
+                () -> app.connectionHelp(FLOW, this::showChoice)), 8);
         });
     }
 
@@ -259,7 +265,7 @@ final class PhotoFlow {
                 if (decoded.isEmpty()) {
                     showChoice();
                     app.notifyUser("Couldn’t open those photos. Choose another.");
-                } else analyze();
+                } else photoReady("");
             });
         });
     }
@@ -274,6 +280,38 @@ final class PhotoFlow {
             ProgressBar bar = new ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal);
             bar.setIndeterminate(true);
             ui.add(content, bar, 8);
+        });
+    }
+
+    private void photoReady(String error) {
+        if (processed >= files.size()) { review(); return; }
+        String file = files.get(processed);
+        app.showSheet(FLOW, purpose == Mode.CHECK ? "Check outfit" : "Add from photo", 0, content -> {
+            content.addView(app.components.image("", file, 200, false), ui.match());
+            if (!error.isEmpty()) ui.add(content, ui.body(error), 9);
+            if (purpose != Mode.CHECK) ui.add(content, app.components.primary("Enter details", "plus", () ->
+                enter(file, () -> photoReady(error), added -> {
+                    processed++;
+                    if (purpose == Mode.OUTFIT || purpose == Mode.BOARD) finishAdding(added);
+                    else if (processed < files.size()) photoReady("");
+                    else if (pieces.isEmpty()) finishAdding(added);
+                    else review();
+                })), 9);
+            boolean paired = app.stylist.paired();
+            String action = !paired ? "Connect ChatGPT" : error.isEmpty() ? "Use ChatGPT" : "Retry with ChatGPT";
+            Runnable help = () -> app.connectionHelp(FLOW, () -> photoReady(error));
+            ui.add(content, app.components.secondary(action, "spark", paired ? this::analyze : help), 8);
+            if (paired && !error.isEmpty())
+                ui.add(content, app.components.secondary("Connection help", null, help), 8);
+            if (files.size() > 1) ui.add(content, app.components.secondary("Skip photo", null, () -> {
+                unread++;
+                processed++;
+                if (processed == files.size() && pieces.isEmpty()) {
+                    reset();
+                    app.closeSheet();
+                    app.refresh();
+                } else photoReady("");
+            }), 8);
         });
     }
 
@@ -303,9 +341,11 @@ final class PhotoFlow {
                         showCheck(new Wardrobe.Check(Wardrobe.id(), "Outfit check", file,
                             Wardrobe.clean(response.optString("color"), 32), note), false);
                     } else {
+                        int before = pieces.size();
                         addDetections(response.optJSONArray("garments"), file);
+                        if (pieces.size() == before) { photoReady("No clothing identified. Enter details or try another photo."); return; }
                         processed++;
-                        analyze();
+                        photoReady("");
                     }
                 }, message -> { if (current(requestId)) analysisError(message); });
             });
@@ -320,28 +360,12 @@ final class PhotoFlow {
             Garments.Type type = app.garments.find(result.optString("type_id"));
             String hex = result.optString("hex");
             String color = Wardrobe.clean(result.optString("color"), 32);
-            if (type != null && hex.matches("#[a-fA-F0-9]{6}") && !color.isEmpty())
+            if (type != null && Wardrobe.CLOTHING.contains(type.category) && hex.matches("#[a-fA-F0-9]{6}") && !color.isEmpty())
                 pieces.add(new Detection(type, color, hex, file));
         }
     }
 
-    private void analysisError(String message) {
-        app.showSheet(FLOW, "Couldn’t analyze photo", 0, content -> {
-            content.addView(ui.body(message));
-            ui.add(content, app.components.primary("Try again", "spark", this::analyze), 12);
-            if (files.size() > 1) ui.add(content, app.components.secondary("Skip this photo", null, () -> {
-                unread++;
-                processed++;
-                analyze();
-            }), 8);
-            if (purpose != Mode.CHECK) ui.add(content, app.components.secondary("Choose a clothing type", "grid", () ->
-                chooseType("", type -> {
-                    pieces.add(new Detection(type, "White", Garments.WHITE, files.get(processed)));
-                    processed++;
-                    analyze();
-                }, () -> analysisError(message))), 8);
-        });
-    }
+    private void analysisError(String message) { photoReady(message); }
 
     private void review() {
         if (pieces.isEmpty()) {
@@ -361,7 +385,7 @@ final class PhotoFlow {
             if (unread > 0) content.addView(ui.body(unread + (unread == 1 ? " photo was skipped." : " photos were skipped.")));
             List<Wardrobe.Piece> previews = new ArrayList<>();
             for (int index = 0; index < pieces.size(); index++)
-                previews.add(pieces.get(index).piece(Integer.toString(index), null));
+                previews.add(pieces.get(index).piece(Integer.toString(index)));
             int selected = (int) pieces.stream().filter(piece -> piece.include).count();
             View save = app.components.primary(closet ? "Add " + selected + (selected == 1 ? " piece" : " pieces") :
                 purpose == Mode.BOARD ? "Add to board" : "Open in Studio", "check", this::savePieces);
@@ -370,14 +394,14 @@ final class PhotoFlow {
             LinearLayout grid = ui.column();
             app.components.grid(grid, previews, 3, preview -> {
                 Detection piece = pieces.get(Integer.parseInt(preview.id));
-                return app.components.product(preview, piece.include, 90, () -> reviewPiece(piece, null));
+                return app.components.product(preview, piece.include, 90, () -> reviewPiece(piece));
             }, false);
             ui.add(content, grid, 12);
         });
     }
 
-    private void reviewPiece(Detection piece, Wardrobe.Piece original) {
-        app.showSheet(FLOW, original == null ? "Review piece" : "Edit piece", 1, content -> {
+    private void reviewPiece(Detection piece) {
+        app.showSheet(FLOW, "Review piece", 1, content -> {
             LinearLayout preview = ui.row();
             View template = app.components.image(piece.type.asset(piece.hex), "", 119, false);
             if (piece.file.isEmpty()) preview.addView(template, ui.match());
@@ -385,21 +409,15 @@ final class PhotoFlow {
             content.addView(preview, ui.match());
             ui.add(content, app.components.actionLine(piece.type.name, "hanger", () -> chooseType("", type -> {
                 piece.type = type;
-                reviewPiece(piece, original);
-            }, () -> reviewPiece(piece, original))), 9);
+                reviewPiece(piece);
+            }, () -> reviewPiece(piece))), 9);
             ui.add(content, app.components.actionLine(piece.color, "filter", () -> app.components.choiceDialog("Color", COLORS, color -> {
                 piece.color = color;
                 piece.hex = HEX[COLORS.indexOf(color)];
-                reviewPiece(piece, original);
+                reviewPiece(piece);
             })), 8);
-            ui.add(content, app.components.primary(original == null ? "Done" : "Save piece", "check", () -> {
-                if (original == null) review();
-                else {
-                    app.wardrobe.put(piece.piece(original.id, original));
-                    if (app.saveState("Piece updated")) { app.closeSheet(); app.refresh(); }
-                }
-            }), 10);
-            if (original == null) ui.add(content, app.components.secondary(piece.include ? "Skip this piece" : "Include this piece",
+            ui.add(content, app.components.primary("Done", "check", this::review), 10);
+            ui.add(content, app.components.secondary(piece.include ? "Skip this piece" : "Include this piece",
                 piece.include ? "close" : "plus", () -> { piece.include = !piece.include; review(); }), 8);
         });
     }
@@ -417,6 +435,7 @@ final class PhotoFlow {
     private void typeResults(LinearLayout results, String query, Consumer<Garments.Type> select) {
         results.removeAllViews();
         List<Garments.Type> types = app.garments.search("All", query);
+        types.removeIf(type -> !Wardrobe.CLOTHING.contains(type.category));
         if (types.isEmpty()) results.addView(ui.body("No matching clothing types."));
         else for (Garments.Type type : types.subList(0, Math.min(18, types.size())))
             ui.add(results, app.components.actionLine(type.name, "hanger", () -> select.accept(type)), 6);
@@ -432,16 +451,12 @@ final class PhotoFlow {
         }
         if (count == 0) return;
         for (Detection piece : pieces) if (piece.include) {
-            Wardrobe.Piece next = piece.piece(Wardrobe.id(), null);
+            Wardrobe.Piece next = piece.piece(Wardrobe.id());
             added.add(next);
             app.wardrobe.put(next);
         }
         if (!app.saveState(added.size() == 1 ? "Piece added" : added.size() + " pieces added")) return;
-        Mode mode = purpose;
-        reset();
-        if (mode == Mode.BOARD) app.studio.addCaptured(added);
-        else if (mode == Mode.OUTFIT) app.studio.fromPhoto(added);
-        else app.screens.newPiece();
+        finishAdding(added);
     }
 
     void piece(Wardrobe.Piece piece) {
@@ -449,18 +464,24 @@ final class PhotoFlow {
         app.showSheet("pieceDetail", piece.name, 1, content -> {
             content.addView(app.components.image(piece.asset, piece.photo, 196, false), ui.match());
             ui.add(content, ui.body(piece.category + "  ·  " + piece.color), 8);
-            if (!piece.photo.isEmpty() && app.garments.templateForAsset(piece.asset) != null)
-                ui.add(content, app.components.secondary("View original photo", "photo", () ->
-                    app.showSheet("sourcePhoto", piece.name, 0, photo ->
-                        photo.addView(app.components.image("", piece.photo, 330, false), ui.match()))), 9);
+            if (!piece.fit.isEmpty() || !piece.brand.isEmpty())
+                ui.add(content, ui.body(String.join(" · ", java.util.stream.Stream.of(piece.fit, piece.brand)
+                    .filter(value -> !value.isEmpty()).collect(java.util.stream.Collectors.toList()))), 5);
             LinearLayout first = ui.row();
-            ui.equal(first, app.components.primary("Style this piece", "spark", () -> app.studio.openIdeas(piece.id)),
+            ui.equal(first, app.components.primary("Style this piece", "spark", () -> app.suggestions.open(false, piece.id, app.wardrobe.profile.occasion())),
                 app.components.secondary(piece.favorite ? "Unfavorite" : "Favorite", piece.favorite ? "heartFill" : "heart", () -> {
                     Wardrobe.Piece updated = piece.copy(piece.sample, !piece.favorite);
                     app.wardrobe.put(updated);
-                    if (app.saveState(piece.favorite ? "Favorite removed" : "Piece favorited")) piece(updated);
+                    if (app.saveState(piece.favorite ? "Favorite removed" : "Piece favorited")) { app.refresh(); piece(updated); }
                 }), 8);
             ui.add(content, first, 9);
+            if (Wardrobe.clothing(piece)) {
+                boolean pinned = app.wardrobe.pin().equals(piece.id);
+                ui.add(content, app.components.secondary(pinned ? "Unpin from Today" : "Pin for Today", null, () -> {
+                    app.wardrobe.pin(pinned ? "" : piece.id);
+                    if (app.saveState("")) { app.refresh(); piece(piece); }
+                }), 8);
+            }
             LinearLayout second = ui.row();
             second.addView(app.components.secondary("Edit details", null, () -> editPiece(piece)), new LinearLayout.LayoutParams(0, -2, 1));
             second.addView(ui.button("Remove", "trash", ui.white, ui.danger, false, () -> remove(piece)),
@@ -469,15 +490,121 @@ final class PhotoFlow {
         });
     }
 
+    private void finishAdding(List<Wardrobe.Piece> added) {
+        Mode mode = purpose;
+        reset();
+        if (mode == Mode.BOARD) app.studio.addCaptured(added);
+        else if (mode == Mode.OUTFIT) app.studio.fromPhoto(added);
+        else if (app.style.open) { app.closeSheet(); app.refresh(); }
+        else app.screens.newPiece();
+    }
+
+    private void enter(String file, Runnable back, Consumer<List<Wardrobe.Piece>> saved) {
+        Wardrobe.Piece blank = new Wardrobe.Piece(Wardrobe.id(), "", newCategory, "", "Everyday", "", "", file,
+            java.util.Collections.emptyList(), false, false);
+        new PieceForm(blank, true, back, piece -> saved.accept(java.util.Collections.singletonList(piece))).show();
+    }
+
     private void editPiece(Wardrobe.Piece piece) {
-        Garments.Template template = app.garments.templateForAsset(piece.asset);
-        if (template != null) {
-            reviewPiece(new Detection(template.type, piece.color, template.color, piece.photo), piece);
-            return;
+        new PieceForm(piece, false, () -> piece(piece), updated -> {
+            app.refresh();
+            piece(updated);
+        }).show();
+    }
+
+    private final class PieceForm {
+        private final Wardrobe.Piece original;
+        private final boolean adding;
+        private final Runnable back;
+        private final Consumer<Wardrobe.Piece> saved;
+        private String name, category, color, occasion, brand, tags, fit, warmth;
+
+        PieceForm(Wardrobe.Piece original, boolean adding, Runnable back, Consumer<Wardrobe.Piece> saved) {
+            this.original = original;
+            this.adding = adding;
+            this.back = back;
+            this.saved = saved;
+            name = original.name;
+            category = original.category;
+            color = original.color;
+            occasion = original.occasion;
+            brand = original.brand;
+            tags = String.join(", ", original.tags);
+            fit = original.fit;
+            warmth = original.warmth;
         }
-        int color = COLORS.indexOf(piece.color);
-        chooseType("", selected -> reviewPiece(new Detection(selected, piece.color,
-            color < 0 ? Garments.WHITE : HEX[color], piece.photo), piece), () -> piece(piece));
+
+        void show() {
+            app.showSheet(FLOW, adding ? "Piece details" : "Edit piece", 0, content -> {
+                if (!original.photo.isEmpty())
+                    content.addView(app.components.image(original.asset, original.photo, 110, false), ui.match());
+                android.widget.EditText nameInput = field(content, "Name", name, 65, value -> name = value);
+                field(content, "Color", color, 35, value -> color = value);
+                List<String> categories = new ArrayList<>(Wardrobe.CLOTHING);
+                if (!categories.contains(original.category)) categories.add(original.category);
+                option(content, "Category", category, categories, value -> category = value);
+                option(content, "Occasion", occasion, Wardrobe.OCCASIONS, value -> occasion = value);
+                List<String> fits = new ArrayList<>(Wardrobe.FITS);
+                fits.add(0, "Any fit");
+                option(content, "Fit", fit.isEmpty() ? "Any fit" : fit, fits, value -> fit = value.equals("Any fit") ? "" : value);
+                option(content, "Warmth", warmth, Wardrobe.WARMTH, value -> warmth = value);
+                field(content, "Brand", brand, 80, value -> brand = value);
+                field(content, "Tags · styles, fabrics, details", tags, 160, value -> tags = value);
+                ui.add(content, app.components.primary("Save piece", "check", () -> save(nameInput)), 12);
+                ui.add(content, app.components.secondary("Back", "back", back), 8);
+            });
+        }
+
+        private void save(android.widget.EditText nameInput) {
+            String cleanName = Wardrobe.clean(name, 65);
+            if (cleanName.isEmpty()) {
+                nameInput.setError("Enter a name");
+                nameInput.requestFocus();
+                return;
+            }
+            if (adding && (purpose == Mode.BOARD && app.studio.remaining() < 1)) {
+                app.notifyUser("The board is full. Remove or swap a piece.");
+                return;
+            }
+            List<String> labels = new ArrayList<>();
+            for (String tag : tags.split(",")) {
+                String text = Wardrobe.clean(tag, 35);
+                if (!text.isEmpty() && !labels.contains(text)) labels.add(text);
+            }
+            String asset = original.asset;
+            if (asset.isEmpty()) {
+                List<Garments.Type> matching = app.garments.search(category, cleanName);
+                if (!matching.isEmpty() && matching.get(0).name.equalsIgnoreCase(cleanName)) {
+                    int index = COLORS.indexOf(Wardrobe.clean(color, 35));
+                    asset = matching.get(0).asset(index < 0 ? Garments.WHITE : HEX[index]);
+                }
+            }
+            Wardrobe.Piece piece = new Wardrobe.Piece(original.id, cleanName, category,
+                Wardrobe.clean(color, 35), occasion, Wardrobe.clean(brand, 80), asset,
+                original.photo, labels, false, original.favorite, fit, warmth);
+            app.wardrobe.put(piece);
+            if (app.saveState(adding ? "Piece added" : "Piece updated")) {
+                app.hideKeyboard();
+                saved.accept(piece);
+            }
+        }
+
+        private android.widget.EditText field(LinearLayout content, String label, String value, int length, Consumer<String> change) {
+            ui.add(content, ui.text(label, 13, 670, ui.ink), 9);
+            android.widget.EditText field = ui.input(label, value, length);
+            app.components.watch(field, change);
+            ui.add(content, field, 4);
+            return field;
+        }
+
+        private void option(LinearLayout content, String label, String value, List<String> options, Consumer<String> change) {
+            ui.add(content, ui.text(label, 13, 670, ui.ink), 9);
+            ui.add(content, app.components.choice(value, options, selected -> {
+                change.accept(selected);
+                app.hideKeyboard();
+                show();
+            }), 4);
+        }
     }
 
     private void remove(Wardrobe.Piece piece) {

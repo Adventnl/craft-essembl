@@ -27,7 +27,7 @@ work="$(mktemp -d "$project/build/work.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{classes,dex,generated,assets/pieces}
 cp "$project"/../web/pieces/*.webp "$work/assets/pieces/"
-cp "$project"/src/main/assets/garments.txt "$project"/../web/sample-catalog.json "$work/assets/"
+cp "$project"/src/main/assets/*.txt "$project"/../web/sample-catalog.json "$work/assets/"
 
 "$tools/aapt2" compile --dir "$project/src/main/res" -o "$work/resources.zip"
 "$tools/aapt2" link -I "$platform" --debug-mode --manifest "$project/src/main/AndroidManifest.xml" \

@@ -30,7 +30,6 @@ final class Photos {
 
     Bitmap bitmap(String asset, String file) {
         Garments.Template template = garments.templateForAsset(asset);
-        if (template != null) file = "";
         String key = file.isEmpty() ? asset : file;
         if (key.isEmpty()) return null;
         Bitmap cached = cache.get(key);
@@ -38,13 +37,16 @@ final class Photos {
         Bitmap loaded = null;
         if (!file.isEmpty()) {
             if (!PHOTO_NAME.matcher(file).matches()) return null;
-            loaded = BitmapFactory.decodeFile(new File(directory, file).getPath());
-        } else if (template != null) {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = 2;
+            loaded = BitmapFactory.decodeFile(new File(directory, file).getPath(), options);
+        }
+        if (loaded == null && template != null) {
             loaded = GarmentArt.render(template.type, template.color);
-        } else {
+        } else if (loaded == null && !asset.isEmpty()) {
             try (InputStream stream = context.getAssets().open("pieces/" + asset + ".webp")) {
                 Bitmap original = BitmapFactory.decodeStream(stream);
-                if (original != null) loaded = sampleLayer(original);
+                if (original != null) loaded = original.hasAlpha() ? original : sampleLayer(original);
             } catch (IOException ignored) {}
         }
         if (loaded != null) cache.put(key, loaded);
@@ -97,7 +99,6 @@ final class Photos {
             delete(file);
             throw e;
         }
-        cache.put(file, bitmap);
         return file;
     }
 }

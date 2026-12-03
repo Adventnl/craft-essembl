@@ -27,8 +27,8 @@ final class SampleCatalog {
 
     final List<Wardrobe.Piece> pieces;
     final List<Look> looks;
-    final List<String> styles;
-    final List<String> brands;
+    final Map<String, String> styles;
+    private final Map<String, List<String>> brands = new LinkedHashMap<>();
     private final Map<String, Wardrobe.Piece> byId = new LinkedHashMap<>();
 
     SampleCatalog(AssetManager assets) {
@@ -44,7 +44,8 @@ final class SampleCatalog {
                 Wardrobe.Piece piece = new Wardrobe.Piece(entry.getString("id"), entry.getString("name"),
                     androidCategory(entry.getString("category")), colors.getString(entry.getString("color")),
                     entry.getString("occasion"), "", entry.getString("asset"), "",
-                    strings(entry.getJSONArray("tags")), true, false);
+                    strings(entry.getJSONArray("tags")), true, false, entry.optString("fit"),
+                    entry.optString("warmth", "All-season"));
                 byId.put(piece.id, piece);
             }
             pieces = Collections.unmodifiableList(new ArrayList<>(byId.values()));
@@ -63,14 +64,46 @@ final class SampleCatalog {
             }
             looks = Collections.unmodifiableList(samples);
 
-            List<String> styleNames = new ArrayList<>();
+            Map<String, String> styleNames = new LinkedHashMap<>();
             JSONArray styleEntries = data.getJSONArray("styles");
-            for (int i = 0; i < styleEntries.length(); i++) styleNames.add(styleEntries.getJSONObject(i).getString("name"));
-            styles = Collections.unmodifiableList(styleNames);
-            brands = Collections.unmodifiableList(strings(data.getJSONArray("brands")));
+            for (int i = 0; i < styleEntries.length(); i++) {
+                JSONObject style = styleEntries.getJSONObject(i);
+                styleNames.put(style.getString("name"), style.getString("description"));
+            }
+            styles = Collections.unmodifiableMap(styleNames);
+            for (String brand : strings(data.getJSONArray("brands"))) brands.put(brand, Collections.emptyList());
+            try (BufferedReader names = new BufferedReader(new InputStreamReader(assets.open("brands.txt"), StandardCharsets.UTF_8))) {
+                for (String row; (row = names.readLine()) != null;) {
+                    String[] parts = row.split("\\|");
+                    brands.put(parts[0], java.util.Arrays.asList(parts));
+                }
+            }
         } catch (IOException | JSONException error) {
             throw new IllegalStateException("Could not open the bundled sample catalog.", error);
         }
+    }
+
+    List<String> brands(String query, java.util.Set<String> selected) {
+        String key = brandKey(query);
+        Map<String, List<String>> names = new LinkedHashMap<>(brands);
+        for (String name : selected) names.putIfAbsent(name, Collections.emptyList());
+        List<String> matches = new ArrayList<>();
+        for (Map.Entry<String, List<String>> entry : names.entrySet()) {
+            String name = entry.getKey();
+            if (brandKey(name).contains(key) || entry.getValue().stream().anyMatch(alias -> brandKey(alias).contains(key)))
+                matches.add(name);
+        }
+        matches.sort(java.util.Comparator.comparingInt((String name) -> {
+            if (selected.contains(name)) return 0;
+            if (brandKey(name).equals(key) || names.get(name).stream().anyMatch(alias -> brandKey(alias).equals(key))) return 1;
+            return brandKey(name).startsWith(key) ? 2 : 3;
+        }).thenComparing(String.CASE_INSENSITIVE_ORDER));
+        return matches;
+    }
+
+    static String brandKey(String brand) {
+        return java.text.Normalizer.normalize(brand, java.text.Normalizer.Form.NFKD)
+            .toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     Wardrobe.Piece piece(String id) { return byId.get(id); }

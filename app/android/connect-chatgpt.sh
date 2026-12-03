@@ -17,6 +17,8 @@ if [[ ! -s "$pairing" ]]; then
   python3 -c 'import secrets; print(secrets.token_hex(32))' > "$pairing"
 fi
 "$adb" reverse tcp:38471 tcp:38471
-"$adb" shell -T 'run-as com.fittingroom.android sh -c "umask 077; mkdir -p no_backup && cat > no_backup/chatgpt-pairing"' < "$pairing"
+android_user="$("$adb" shell am get-current-user)"
+[[ "$android_user" =~ ^[0-9]+$ ]] || { echo 'Could not find the active Android user.' >&2; exit 1; }
+"$adb" shell -T "run-as com.fittingroom.android --user $android_user sh -c 'umask 077; mkdir -p no_backup && cat > no_backup/chatgpt-pairing'" < "$pairing"
 export FITTING_ROOM_CODEX="$codex"
 exec python3 "$project/companion/server.py"

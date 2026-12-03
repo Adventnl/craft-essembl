@@ -24,15 +24,23 @@ import java.util.function.Function;
 
 final class Wardrobe {
     static final List<String> CATEGORIES = Arrays.asList("Tops", "Bottoms", "Outerwear", "Shoes", "Headwear", "Accessories", "One-pieces", "Intimates");
-    static final List<String> OCCASIONS = Arrays.asList("Everyday", "Work", "Evening", "Outdoors");
+    static final List<String> CLOTHING = Arrays.asList("Tops", "Bottoms", "Outerwear", "Shoes", "One-pieces");
+    static final List<String> OCCASIONS = Arrays.asList("Everyday", "Work", "Evening", "Outdoors", "Exercise", "Travel", "Events");
+    static final List<String> FITS = Arrays.asList("Regular", "Relaxed", "Oversized", "Slim", "Tailored");
+    static final List<String> WARMTH = Arrays.asList("All-season", "Lightweight", "Warm");
 
     static final class Piece {
-        final String id, name, category, color, occasion, brand, asset, photo;
+        final String id, name, category, color, occasion, brand, asset, photo, fit, warmth;
         final List<String> tags;
         final boolean sample, favorite;
 
         Piece(String id, String name, String category, String color, String occasion, String brand,
               String asset, String photo, List<String> tags, boolean sample, boolean favorite) {
+            this(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite, "", "All-season");
+        }
+
+        Piece(String id, String name, String category, String color, String occasion, String brand,
+              String asset, String photo, List<String> tags, boolean sample, boolean favorite, String fit, String warmth) {
             this.id = id;
             this.name = name;
             this.category = category;
@@ -44,23 +52,26 @@ final class Wardrobe {
             this.tags = tags;
             this.sample = sample;
             this.favorite = favorite;
+            this.fit = fit;
+            this.warmth = warmth;
         }
 
         Piece(JSONObject j) {
             this(j.optString("id"), j.optString("name"), option(j.optString("category"), CATEGORIES),
                 j.optString("color", "Ivory"), option(j.optString("occasion"), OCCASIONS),
                 j.optString("brand"), j.optString("asset"), j.optString("photo"), strings(j.optJSONArray("tags")),
-                j.optBoolean("sample"), j.optBoolean("favorite"));
+                j.optBoolean("sample"), j.optBoolean("favorite"), j.optString("fit"), j.optString("warmth", "All-season"));
         }
 
         Piece copy(boolean sample, boolean favorite) {
-            return new Piece(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite);
+            return new Piece(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite, fit, warmth);
         }
 
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("name", name).put("category", category).put("color", color)
                 .put("occasion", occasion).put("brand", brand).put("asset", asset).put("photo", photo)
-                .put("tags", new JSONArray(tags)).put("sample", sample).put("favorite", favorite);
+                .put("tags", new JSONArray(tags)).put("sample", sample).put("favorite", favorite)
+                .put("fit", fit).put("warmth", warmth);
         }
     }
 
@@ -148,17 +159,15 @@ final class Wardrobe {
         final Set<String> brands = new LinkedHashSet<>();
         final Set<String> occasions = new LinkedHashSet<>();
         final Map<Integer, Integer> votes = new HashMap<>();
+        final Map<Integer, String> voteReasons = new HashMap<>();
+        final Set<String> colors = new LinkedHashSet<>(), fits = new LinkedHashSet<>(),
+            silhouettes = new LinkedHashSet<>(), avoids = new LinkedHashSet<>(), starters = new LinkedHashSet<>();
+        final Set<Integer> seenLooks = new LinkedHashSet<>();
+        String climate = "";
+        int setupStep;
         boolean complete;
 
         Profile() {}
-        Profile(Profile source) {
-            styles.addAll(source.styles);
-            brands.addAll(source.brands);
-            occasions.addAll(source.occasions);
-            votes.putAll(source.votes);
-            complete = source.complete;
-        }
-
         Profile(JSONObject j, int voteCount) {
             styles.addAll(strings(j.optJSONArray("styles")));
             brands.addAll(strings(j.optJSONArray("brands")));
@@ -168,20 +177,43 @@ final class Wardrobe {
                 int vote = answers.optInt(String.valueOf(i));
                 if (vote == -1 || vote == 1) votes.put(i, vote);
             }
+            JSONObject reasons = j.optJSONObject("voteReasons");
+            if (reasons != null) for (int index : votes.keySet()) {
+                String reason = reasons.optString(String.valueOf(index));
+                if (!reason.isEmpty()) voteReasons.put(index, reason);
+            }
+            colors.addAll(strings(j.optJSONArray("colors")));
+            fits.addAll(strings(j.optJSONArray("fits")));
+            silhouettes.addAll(strings(j.optJSONArray("silhouettes")));
+            avoids.addAll(strings(j.optJSONArray("avoids")));
+            starters.addAll(strings(j.optJSONArray("starters")));
+            JSONArray seen = j.optJSONArray("seenLooks");
+            if (seen != null) for (int i = 0; i < seen.length(); i++) {
+                int index = seen.optInt(i, -1);
+                if (index >= 0 && index < voteCount) seenLooks.add(index);
+            }
+            climate = j.optString("climate");
+            setupStep = j.optInt("setupStep");
             complete = j.optBoolean("complete");
         }
 
         JSONObject json() throws JSONException {
-            JSONObject answers = new JSONObject();
+            JSONObject answers = new JSONObject(), reasons = new JSONObject();
             for (Map.Entry<Integer, Integer> vote : votes.entrySet()) answers.put(vote.getKey().toString(), vote.getValue());
+            for (Map.Entry<Integer, String> reason : voteReasons.entrySet()) reasons.put(reason.getKey().toString(), reason.getValue());
             return new JSONObject().put("styles", new JSONArray(styles)).put("brands", new JSONArray(brands))
-                .put("occasions", new JSONArray(occasions)).put("votes", answers).put("complete", complete);
+                .put("occasions", new JSONArray(occasions)).put("votes", answers).put("voteReasons", reasons)
+                .put("colors", new JSONArray(colors)).put("fits", new JSONArray(fits)).put("climate", climate)
+                .put("silhouettes", new JSONArray(silhouettes)).put("avoids", new JSONArray(avoids))
+                .put("starters", new JSONArray(starters)).put("seenLooks", new JSONArray(seenLooks))
+                .put("setupStep", setupStep).put("complete", complete);
         }
 
         String occasion() { return occasions.isEmpty() ? "Everyday" : occasions.iterator().next(); }
     }
 
     final SampleCatalog samples;
+    private String pinned = "";
     private final AtomicFile file;
     private boolean readable = true;
     private JSONObject committed;
@@ -231,20 +263,47 @@ final class Wardrobe {
         for (Piece piece : pieces) clothes.put(piece.json());
         for (Outfit outfit : outfits) looks.put(outfit.json());
         for (Check check : checks) feedback.put(check.json());
-        return new JSONObject().put("pieces", clothes).put("outfits", looks).put("checks", feedback).put("profile", profile.json()).put("styleFeedback", memory.json());
+        return new JSONObject().put("pieces", clothes).put("outfits", looks).put("checks", feedback).put("profile", profile.json()).put("styleFeedback", memory.json()).put("wearHistory", memory.wearJson())
+            .put("swapHistory", memory.swapJson()).put("pinned", pinned);
     }
 
     private void restore(JSONObject j) {
         pieces = decode(j.optJSONArray("pieces"), Piece::new);
         outfits = decode(j.optJSONArray("outfits"), Outfit::new);
         checks = decode(j.optJSONArray("checks"), Check::new);
-        memory = new StyleMemory(j.optJSONArray("styleFeedback"));
+        memory = new StyleMemory(j.optJSONArray("styleFeedback"), j.optJSONArray("wearHistory"), j.optJSONArray("swapHistory"));
+        pinned = j.optString("pinned");
         profile = new Profile(j.optJSONObject("profile") == null ? new JSONObject() : j.optJSONObject("profile"), samples.looks.size());
     }
 
     Piece piece(String id) {
+        Piece owned = findStored(id);
+        return owned == null ? samples.piece(id) : owned;
+    }
+
+    private Piece findStored(String id) {
         for (Piece piece : pieces) if (piece.id.equals(id)) return piece;
-        return samples.piece(id);
+        return null;
+    }
+
+    Piece owned(String id) {
+        Piece piece = findStored(id);
+        return piece == null || piece.sample ? null : piece;
+    }
+
+    String pin() { return owned(pinned) == null ? "" : pinned; }
+    void pin(String id) { pinned = owned(id) == null ? "" : id; }
+
+    static boolean clothing(Piece piece) { return CLOTHING.contains(piece.category); }
+
+    List<Piece> resolveOwned(List<Piece> references) {
+        List<Piece> current = new ArrayList<>();
+        for (Piece reference : references) {
+            Piece piece = owned(reference.id);
+            if (piece == null) return java.util.Collections.emptyList();
+            current.add(piece);
+        }
+        return current;
     }
 
     void put(Piece piece) {
@@ -261,25 +320,13 @@ final class Wardrobe {
 
     void remove(Piece piece) {
         pieces.removeIf(current -> current.id.equals(piece.id));
+        if (pinned.equals(piece.id)) pinned = "";
         for (Outfit outfit : outfits) outfit.layout.removeIf(slot -> slot.id.equals(piece.id));
         outfits.removeIf(outfit -> outfit.layout.isEmpty());
     }
 
-    List<Piece> forStyling(String pin) {
-        List<Piece> owned = new ArrayList<>();
-        for (Piece piece : pieces) if (!piece.sample) owned.add(piece);
-        Piece pinned = piece(pin);
-        if (pinned != null && pinned.sample) owned.add(pinned);
-        return owned;
-    }
-
     static Slot first(Piece piece) {
         return new Slot(piece.id, rank(piece) == 0 ? BoardRules.FIRST_UPPER : BoardRules.FIRST_OTHER);
-    }
-
-    static Slot additional(Piece piece, int offset) {
-        Slot slot = new Slot(piece.id, BoardRules.ADDITIONAL_PIECE);
-        return slot.move(slot.x + offset, slot.y + offset);
     }
 
     static List<Slot> arrange(List<Piece> pieces) {

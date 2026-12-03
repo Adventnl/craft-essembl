@@ -1,10 +1,10 @@
 # Fitting Room
 
-Fitting Room is a native Android wardrobe and outfit studio. The Catalog contains 643 searchable clothing types with white garment templates. Add clothes or build a Studio outfit from a photo. Review ChatGPT’s matches and colors before saving.
+Fitting Room is a native Android wardrobe and outfit studio. Set up your style, add clothes by camera, photo library, or manual entry, and build outfits from what you own. Today generates outfits offline. Ratings, favorites, saves, swaps, and recent wear affect suggestions. Review or remove learned signals in Profile.
 
 ## Build and install
 
-Use Python 3, JDK 17 or newer, and Android SDK Platform 36, Build Tools 36.0.0, and Platform Tools. The debug APK runs on Android 10 and newer.
+Use Python 3, JDK 17 or newer, and Android SDK Platform 36, Build Tools 36.0.0, and Platform Tools. The debug APK runs on Android 10 and newer. Use the same signing key when installing over an existing build.
 
 ```sh
 app/android/build.sh
@@ -13,18 +13,18 @@ adb install -r app/android/build/outputs/fitting-room-debug.apk
 
 ## Connect ChatGPT
 
-On the computer, install the Codex CLI, run `codex login`, and sign in with ChatGPT. Keep the Android emulator running or connect the phone with USB debugging enabled, then run:
+On your computer, install the Codex CLI, run `codex login`, and sign in with ChatGPT. Start the Android emulator or connect your phone with USB debugging enabled, then run:
 
 ```sh
 app/android/connect-chatgpt.sh
 ```
 
-Keep the companion running while you use photo recognition, outfit checks, or outfit ideas. If multiple devices are attached, set `ANDROID_SERIAL` to the intended device first. The companion uses the host’s signed-in Codex session and forwards requests through an authenticated ADB loopback connection.
+Keep the companion running and open Settings in Fitting Room to check the connection. If multiple devices are attached, set `ANDROID_SERIAL` to the intended device first.
 
-Fitting Room keeps your photos, wardrobe, outfits, style profile, and reactions on the device. It sends selected photos to ChatGPT for analysis. Outfit ideas use wardrobe item details, saved looks, favorites, and recent reactions as context. Likes and “Less like this” carry over to future requests. The catalog, wardrobe, and saved outfits can be browsed offline.
+Choose **Use ChatGPT** to send the selected photo for recognition or an outfit check. Choose **Ask ChatGPT** on an outfit to send eligible garment details and relevant preferences. Outfit suggestions use current wardrobe item IDs. Other wardrobe and Studio actions work offline.
 
 ## App source
 
-Android screens use the shared views in `Components.java`, `Navigation.java`, and `BottomSheet.java`. The macOS shell bundles `app/web`, and the egui desktop app lives in `app/src`. Serve `app/web` over HTTP for a browser preview.
+The native app is in `app/android`. The macOS shell bundles `app/web`, which can also be served over HTTP. The egui desktop app lives in `app/src`.
 
-Edit board limits and layout presets in [board-rules.json](app/web/board-rules.json). Android and web share the examples and taste looks in [sample-catalog.json](app/web/sample-catalog.json). Keep sample IDs and the order of taste looks stable because saved outfits and votes refer to them.
+Android and web share [board rules](app/web/board-rules.json) and [sample pieces and looks](app/web/sample-catalog.json). Keep sample IDs and existing look indices stable because saved outfits and ratings refer to them.

@@ -17,13 +17,11 @@ import java.util.function.Function;
 final class Components {
     private final Ui ui;
     private final Photos photos;
-    private final Garments garments;
     private final Runnable hideKeyboard;
 
-    Components(Ui ui, Photos photos, Garments garments, Runnable hideKeyboard) {
+    Components(Ui ui, Photos photos, Runnable hideKeyboard) {
         this.ui = ui;
         this.photos = photos;
-        this.garments = garments;
         this.hideKeyboard = hideKeyboard;
     }
 
@@ -80,7 +78,6 @@ final class Components {
     View image(String asset, String file, int height, boolean cropped) {
         android.graphics.Bitmap bitmap = photos.bitmap(asset, file);
         FrameLayout frame = new FrameLayout(ui.context);
-        if (garments.templateForAsset(asset) != null) file = "";
         frame.setBackground(ui.shape(file.isEmpty() && bitmap != null ? ui.canvas : ui.panel, 13));
         frame.setClipToOutline(true);
         frame.setMinimumHeight(ui.dp(height));
@@ -152,8 +149,9 @@ final class Components {
             row.setGravity(Gravity.TOP);
             for (int column = 0; column < cols; column++) {
                 int index = i + column;
-                View child = index < items.size() ? card.apply(items.get(index)) : new View(ui.context);
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+                boolean filled = index < items.size();
+                View child = filled ? card.apply(items.get(index)) : new View(ui.context);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, filled ? -2 : 0, 1);
                 if (column < cols - 1) params.setMarginEnd(ui.dp(8));
                 row.addView(child, params);
                 if (animate && index < Math.min(6, items.size()))

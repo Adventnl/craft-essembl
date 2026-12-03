@@ -29,10 +29,11 @@ public final class MainActivity extends Activity {
     Studio studio;
     PhotoFlow photoFlow;
     StyleProfile style;
+    Suggestions suggestions;
 
     private FrameLayout root, pages, noticeHolder;
     private BottomSheet sheets;
-    private LinearLayout header, shell;
+    private LinearLayout header, shell, setupFooter;
     private Navigation navigation;
     private ScrollView screen;
     private Destination tab = Destination.TODAY;
@@ -44,13 +45,14 @@ public final class MainActivity extends Activity {
         ui = new Ui(this);
         garments = new Garments(this);
         photos = new Photos(this, garments);
-        components = new Components(ui, photos, garments, this::hideKeyboard);
+        components = new Components(ui, photos, this::hideKeyboard);
         stylist = new Stylist(this);
         wardrobe = new Wardrobe(this);
         screens = new Screens(this);
         studio = new Studio(this);
         photoFlow = new PhotoFlow(this);
         style = new StyleProfile(this);
+        suggestions = new Suggestions(this);
         wide = getResources().getConfiguration().screenWidthDp >= 640;
         if (state != null) {
             tab = Destination.restore(state.getInt("tab"));
@@ -96,6 +98,9 @@ public final class MainActivity extends Activity {
             shell.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
             shell.addView(navigation, ui.match());
         }
+        setupFooter = ui.row();
+        setupFooter.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(10));
+        shell.addView(setupFooter, ui.match());
         root.addView(shell, new FrameLayout.LayoutParams(-1,-1));
         noticeHolder = new FrameLayout(this);
         FrameLayout.LayoutParams notice = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -217,12 +222,12 @@ public final class MainActivity extends Activity {
         int scroll = preserveScroll && screen != null ? screen.getScrollY() : 0;
         header.removeAllViews();
         if (style.open) {
-            header.addView(ui.iconButton("Back", "back", ui.white, ui.ink, style::back));
+            if (style.hasBack()) header.addView(ui.iconButton("Back", "back", ui.white, ui.ink, style::back));
             TextView title = ui.text(style.headerTitle(), 15, 700, ui.ink);
             LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(0,-2,1);
-            middle.setMarginStart(ui.dp(12));
+            if (style.hasBack()) middle.setMarginStart(ui.dp(12));
             header.addView(title, middle);
-            header.addView(ui.text(style.stepLabel(), 13, 700, ui.muted));
+            if (style.showFooter()) header.addView(ui.text(style.stepLabel(), 13, 700, ui.muted));
         } else {
             TextView monogram = ui.text("F.", 19, 820, ui.onOlive);
             monogram.setGravity(Gravity.CENTER);
@@ -234,9 +239,15 @@ public final class MainActivity extends Activity {
             p.setMarginStart(ui.dp(10));
             header.addView(brand, p);
             header.addView(ui.iconButton("Style profile", "profile", ui.white, ui.olive, style::start));
+            LinearLayout.LayoutParams settings = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+            settings.setMarginStart(ui.dp(6));
+            header.addView(ui.iconButton("Settings", "filter", ui.white, ui.olive, this::settings), settings);
         }
         navigation.setVisibility(style.open ? View.GONE : View.VISIBLE);
         navigation.select(tab);
+        setupFooter.removeAllViews();
+        setupFooter.setVisibility(style.showFooter() ? View.VISIBLE : View.GONE);
+        if (style.showFooter()) style.footer(setupFooter);
 
         ScrollView old = screen;
         if (old != null) {
@@ -279,6 +290,40 @@ public final class MainActivity extends Activity {
 
     void closeSheet() { sheets.close(); }
     boolean sheetIs(String key) { return sheets.isShowing(key); }
+
+    void settings() { connectionHelp("settings", null); }
+
+    void connectionHelp(String key, Runnable back) {
+        showSheet(key, back == null ? "Settings" : "Connect ChatGPT", 0, content -> {
+            if (back == null) ui.add(content, components.sectionTitle("ChatGPT"), 4);
+            boolean paired = stylist.paired();
+            TextView state = ui.text(paired ? "Checking connection…" : "Not paired", 14, 680, ui.ink);
+            state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            ui.add(content, state, 6);
+            TextView help = ui.body("");
+            Runnable check = () -> {
+                if (!stylist.paired()) {
+                    state.setText("Not paired");
+                    help.setText("On your computer, run codex login and sign in with ChatGPT. Connect your phone with USB debugging or start your emulator.");
+                    return;
+                }
+                state.setText("Checking connection…");
+                help.setText("");
+                stylist.check(() -> state.setText("Connected"), message -> {
+                    state.setText("Companion unavailable");
+                    help.setText(message);
+                });
+            };
+            ui.add(content, help, 5);
+            ui.add(content, ui.body("From the project folder, run this on your computer and keep it running."), 10);
+            TextView command = ui.text("app/android/connect-chatgpt.sh", 13, 650, ui.ink);
+            command.setTextIsSelectable(true);
+            ui.add(content, command, 5);
+            ui.add(content, components.secondary("Check connection", "spark", check), 11);
+            if (back != null) ui.add(content, components.secondary("Back", "back", back), 8);
+            check.run();
+        });
+    }
 
     void quick() {
         showSheet("quick", "Quick actions", 0, content -> {
