@@ -1,0 +1,72 @@
+{
+  "id": "ev_f222e78216f69e1c6ac5e29405a856293b2656b2444e56f837c48bd8f87cb30a",
+  "subject": {
+    "kind": "javascript",
+    "name": "/private/tmp/wardrobe-deep.0dV6wv/index-DpLRcAp-.js"
+  },
+  "operation": "js_sources_restore",
+  "params": {
+    "additional_paths": [],
+    "extraction_mode": "structural",
+    "output_directory": "/private/tmp/wardrobe-deep.0dV6wv/recovered",
+    "path": "/private/tmp/wardrobe-deep.0dV6wv/index-DpLRcAp-.js",
+    "rewrite_level": "standard"
+  },
+  "result": {
+    "inputs": [
+      {
+        "bytes": 3288241,
+        "input": "index-DpLRcAp-.js",
+        "input_index": 0,
+        "sha256": "a817e2e3bb2e90ef64530e5d26a715bb6e3864845ad35caef1a57155a4d05c0b"
+      }
+    ],
+    "manifest": "/private/tmp/wardrobe-deep.0dV6wv/recovered/manifest.json",
+    "notes": [
+      "index-DpLRcAp-.js: vite/tsc output has no module boundaries left to split (scope-hoisted); pretty-printed only"
+    ],
+    "originals_truncated": false,
+    "output_directory": "/private/tmp/wardrobe-deep.0dV6wv/recovered",
+    "outputs": [
+      {
+        "from": "index-DpLRcAp-.js",
+        "kind": "pretty",
+        "path": "pretty/index-DpLRcAp-.js",
+        "rewrites": 17861,
+        "sha256": "a0024371dba020ca02adb9cbf02156292192efe6554636064adb95c2d5a71efd"
+      }
+    ],
+    "outputs_total": 1
+  },
+  "summary": "Recovered 1 input(s) into /private/tmp/wardrobe-deep.0dV6wv/recovered: 1 pretty-printed, 0 bundle module file(s), 0 original source(s) from maps.",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "rewrites_conservative",
+      "message": "Only rewrites that provably keep meaning are applied; local variable names stay minified."
+    },
+    {
+      "code": "scope_hoisted",
+      "message": "Rollup/Vite production chunks merge modules into one scope; they are pretty-printed but not split."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/private/tmp/wardrobe-deep.0dV6wv/recovered"
+    }
+  ],
+  "links": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "unk_f367b846d668f634",
+  "revision": 2,
+  "question": "Can this environment fetch and compile the desktop UI dependencies?",
+  "severity": "high",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "Try the normal Cargo registry and offline cache",
+    "Check the desktop build through Craft Anything"
+  ],
+  "evidence_for": [
+    "ev_0b048f0b07e0c1b24661e9da8c701275aec399102de47c82f27af414c18da7bf"
+  ],
+  "evidence_against": [],
+  "resolution": "Craft Anything fetched the dependencies and built and launched the desktop version. Cargo now builds the locked project with the populated offline cache."
+}

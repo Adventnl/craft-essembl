@@ -1,0 +1,4 @@
+# Findings
+
+- **fnd_1** The APK contains a Vite web bundle. Its outfit editor uses percentage coordinates, bounded resizing, keyboard nudging, and a 40-edit undo history. The client sends outfit generation and feedback to its service. (Best guess; evidence: ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc, ev_d6f46ce12cdb54cb64990d29c74416c895eeaea52055f48269cdb4263e473ca8)
+- **fnd_2** Essembl’s Android launcher delegates to Capacitor. The shipped Vite JavaScript has the outfit board implementations, including its 14-piece capacity, role-based arrangement, and release-or-blur grouping of keyboard nudges. app/MECHANICS.md lists their byte offsets in the shipped bundle. (Seen it; evidence: ev_8b4ccfa101f3d900a8febe9ae8c399aa06d11ac3160c434d3e9213b45d6acb7c, ev_f222e78216f69e1c6ac5e29405a856293b2656b2444e56f837c48bd8f87cb30a)

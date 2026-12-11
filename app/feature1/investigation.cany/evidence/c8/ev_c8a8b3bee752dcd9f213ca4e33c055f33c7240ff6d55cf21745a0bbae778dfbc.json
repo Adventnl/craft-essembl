@@ -1,0 +1,70 @@
+{
+  "id": "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc",
+  "subject": {
+    "kind": "javascript",
+    "name": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/assets/public/assets/index-DpLRcAp-.js"
+  },
+  "operation": "js_sources_restore",
+  "params": {
+    "additional_paths": [],
+    "extraction_mode": "inspection",
+    "output_directory": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/recovered",
+    "path": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/assets/public/assets/index-DpLRcAp-.js",
+    "rewrite_level": "standard"
+  },
+  "result": {
+    "inputs": [
+      {
+        "bytes": 3288241,
+        "input": "index-DpLRcAp-.js",
+        "input_index": 0,
+        "sha256": "a817e2e3bb2e90ef64530e5d26a715bb6e3864845ad35caef1a57155a4d05c0b"
+      }
+    ],
+    "manifest": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/recovered/manifest.json",
+    "notes": [],
+    "originals_truncated": false,
+    "output_directory": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/recovered",
+    "outputs": [
+      {
+        "from": "index-DpLRcAp-.js",
+        "kind": "pretty",
+        "path": "pretty/index-DpLRcAp-.js",
+        "rewrites": 17861,
+        "sha256": "a0024371dba020ca02adb9cbf02156292192efe6554636064adb95c2d5a71efd"
+      }
+    ],
+    "outputs_total": 1
+  },
+  "summary": "Recovered 1 input(s) into /Users/adventnl/Documents/Craft Anything/base/app/.investigation/recovered: 1 pretty-printed, 0 bundle module file(s), 0 original source(s) from maps.",
+  "confidence": "derived",
+  "authority": "original-files",
+  "environment": {
+    "clean_room": false,
+    "engine": "builtin",
+    "engine_version": "0.6.1",
+    "host": "macos-aarch64"
+  },
+  "limitations": [
+    {
+      "code": "rewrites_conservative",
+      "message": "Only rewrites that provably keep meaning are applied; local variable names stay minified."
+    },
+    {
+      "code": "scope_hoisted",
+      "message": "Rollup/Vite production chunks merge modules into one scope; they are pretty-printed but not split."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [
+    {
+      "kind": "path",
+      "value": "/Users/adventnl/Documents/Craft Anything/base/app/.investigation/recovered"
+    }
+  ],
+  "links": []
+}

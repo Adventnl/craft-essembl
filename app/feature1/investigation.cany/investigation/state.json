@@ -1,0 +1,69 @@
+{
+  "revision": 14,
+  "brief": null,
+  "plan": [
+    {
+      "title": "Identify the app and its main screens",
+      "status": "done",
+      "why": "Reading the app"
+    },
+    {
+      "title": "Trace how outfits and the wardrobe work",
+      "status": "done",
+      "why": "Tracing the main features"
+    },
+    {
+      "title": "Build the desktop version",
+      "status": "done",
+      "why": "Building the desktop app"
+    },
+    {
+      "title": "Open the app and check its picture",
+      "status": "done",
+      "why": "Checking the app"
+    },
+    {
+      "title": "Review what still needs comparison",
+      "status": "done",
+      "why": "Reviewing the comparison"
+    },
+    {
+      "title": "Trace the original app’s code",
+      "status": "done",
+      "why": "Read the shipped JavaScript handlers and checked their byte offsets"
+    },
+    {
+      "title": "Read native pseudocode",
+      "status": "blocked",
+      "why": "The feature code is JavaScript and the Dalvik launcher has no working host decompiler"
+    },
+    {
+      "title": "Update and rebuild Wardrobe Studio",
+      "status": "done",
+      "why": "Six tests passed and Craft Anything verified the final build opens"
+    }
+  ],
+  "hypotheses": [],
+  "findings": [
+    {
+      "id": "fnd_1",
+      "statement": "The APK contains a Vite web bundle. Its outfit editor uses percentage coordinates, bounded resizing, keyboard nudging, and a 40-edit undo history. The client sends outfit generation and feedback to its service.",
+      "evidence_ids": [
+        "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc",
+        "ev_d6f46ce12cdb54cb64990d29c74416c895eeaea52055f48269cdb4263e473ca8"
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "fnd_2",
+      "statement": "Essembl’s Android launcher delegates to Capacitor. The shipped Vite JavaScript has the outfit board implementations, including its 14-piece capacity, role-based arrangement, and release-or-blur grouping of keyboard nudges. app/MECHANICS.md lists their byte offsets in the shipped bundle.",
+      "evidence_ids": [
+        "ev_8b4ccfa101f3d900a8febe9ae8c399aa06d11ac3160c434d3e9213b45d6acb7c",
+        "ev_f222e78216f69e1c6ac5e29405a856293b2656b2444e56f837c48bd8f87cb30a"
+      ],
+      "confidence": "observed"
+    }
+  ],
+  "handoff": "Extended app/web and the macOS host while retaining Fitting Room’s visual identity. Added batch photo review, automatic garment cropping with Apple Vision foreground removal when available and a conservative browser crop fallback, an adjustable crop with the original retained, known-brand suggestions and optional label scan, front/back and garment details, Wardrobe search and selection, multi-select Studio picker and occasion search, daily alternatives, saveable looks, and sample catalog photo matching and wardrobe purchase comparison. A temporary isolated WKWebView check exercised photo review, real crop, corrupt-image recovery, metadata/search, board selection, occasion/save, shopping, look feedback and profile. The foreground mask did not materialize for picture-38 in that run. The fallback was checked on picture-38 pixels and a uniform image, and the temporary harness was removed. Final cargo test passed all six tests and rebuild_check built and captured checks/round-0/screenshot.png. Reviewed all 39 references and compared the final capture and tested garment detail with the corresponding reference screens, including 24, 28–30 and 34–39. Live camera, OCR on the original small logo, broad brand matching, runtime parity with Essembl, and Apple Vision cutout success remain unverified. No image generation service was added.",
+  "updated": "2026-12-11T06:55:30Z"
+}

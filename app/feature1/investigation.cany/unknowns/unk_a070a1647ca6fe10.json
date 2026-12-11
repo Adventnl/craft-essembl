@@ -1,0 +1,18 @@
+{
+  "id": "unk_a070a1647ca6fe10",
+  "revision": 2,
+  "question": "Where do the wardrobe, styling, and planner rules live, and which run locally?",
+  "severity": "high",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "Read the Android launcher and recover the packaged JavaScript",
+    "Follow wardrobe, outfit, calendar and styling routes and action handlers"
+  ],
+  "evidence_for": [
+    "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc",
+    "ev_d6f46ce12cdb54cb64990d29c74416c895eeaea52055f48269cdb4263e473ca8"
+  ],
+  "evidence_against": [],
+  "resolution": "The JavaScript inside the APK contains the wardrobe and outfit editor client, including local canvas and draft rules. The wardrobe, outfit saves, styling generation, photo rating, and daily suggestions call remote services. The rebuild will persist wardrobe and outfits locally and provide labeled offline suggestions."
+}

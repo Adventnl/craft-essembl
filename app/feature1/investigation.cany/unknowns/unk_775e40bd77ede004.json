@@ -1,0 +1,18 @@
+{
+  "id": "unk_775e40bd77ede004",
+  "revision": 2,
+  "question": "Do the rebuilt editor and offline outfits match the original's runtime results for the same wardrobe and inputs?",
+  "severity": "medium",
+  "domain": "general",
+  "status": "blocked",
+  "probes": [
+    "Compare matched inputs under a signed-in original session and a desktop test account",
+    "Measure the editor's changes across corresponding actions"
+  ],
+  "evidence_for": [
+    "ev_0b048f0b07e0c1b24661e9da8c701275aec399102de47c82f27af414c18da7bf",
+    "ev_c8a8b3bee752dcd9f213ca4e33c055f33c7240ff6d55cf21745a0bbae778dfbc"
+  ],
+  "evidence_against": [],
+  "resolution": "Craft Anything could read the mechanics sheet but cannot compare runtime behavior for this target. The rebuild uses the recovered editor rules and a local occasion, color and temperature routine for outfit suggestions. A desktop interaction test verified dragging and undo, and separate model tests exercised save/reload, deletion, bounds and suggestions."
+}
