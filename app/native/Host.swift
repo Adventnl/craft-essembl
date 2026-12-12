@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import UniformTypeIdentifiers
 import Vision
 import WebKit
@@ -105,7 +106,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         guard frame.isMainFrame, screenshot == nil else { completionHandler(nil); return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = false
         panel.beginSheetModal(for: window) { result in
             completionHandler(result == .OK ? panel.urls : nil)
@@ -172,8 +173,12 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
                 return
             }
             Task {
-                let results = await Task.detached(priority: .userInitiated) { classify(data) }.value
-                reply(results, nil)
+                let isolate = args["isolate"] as? Bool == true
+                let labelOnly = args["labelOnly"] as? Bool == true
+                let results = await Task.detached(priority: .userInitiated) {
+                    analyzePhoto(data, isolate: isolate, labelOnly: labelOnly)
+                }.value
+                reply(["labels": results.labels, "text": results.text, "cutout": results.cutout as Any? ?? NSNull()], nil)
             }
         case "stylist":
             guard let prompt = args["prompt"] as? String, prompt.utf8.count <= 4000 else {
@@ -218,14 +223,60 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     }
 }
 
-private func classify(_ image: Data) -> [String] {
-    let request = VNClassifyImageRequest()
-    do {
-        try VNImageRequestHandler(data: image, options: [:]).perform([request])
-        return (request.results ?? []).filter { $0.confidence > 0.13 }.prefix(12).map(\.identifier)
-    } catch {
-        return []
+private struct PhotoAnalysis: Sendable {
+    var labels: [String]
+    var text: [String]
+    var cutout: String?
+}
+
+private func analyzePhoto(_ image: Data, isolate: Bool, labelOnly: Bool) -> PhotoAnalysis {
+    let handler = VNImageRequestHandler(data: image, options: [:])
+    let cutout = isolate ? garmentCutout(handler) : nil
+    let subject = cutout.map { VNImageRequestHandler(data: $0, options: [:]) } ?? handler
+    let classification = VNClassifyImageRequest()
+    if !labelOnly { try? subject.perform([classification]) }
+    let labels = (classification.results ?? []).filter { $0.confidence > 0.13 }.prefix(12).map(\.identifier)
+    let ocr = VNRecognizeTextRequest()
+    ocr.usesLanguageCorrection = false
+    try? handler.perform([ocr])
+    let text = (ocr.results ?? []).prefix(30).compactMap { $0.topCandidates(1).first?.string }
+    return PhotoAnalysis(labels: labels, text: text, cutout: cutout.map { "data:image/png;base64," + $0.base64EncodedString() })
+}
+
+private func garmentCutout(_ handler: VNImageRequestHandler) -> Data? {
+    guard #available(macOS 14, *) else { return nil }
+    let request = VNGenerateForegroundInstanceMaskRequest()
+    guard (try? handler.perform([request])) != nil,
+          let result = request.results?.first,
+          let instance = mainSubject(result.instanceMask, choices: result.allInstances),
+          let buffer = try? result.generateMaskedImage(ofInstances: IndexSet(integer: instance),
+                                                        from: handler, croppedToInstancesExtent: true)
+    else { return nil }
+    let image = CIImage(cvPixelBuffer: buffer)
+    let context = CIContext()
+    guard let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    return context.pngRepresentation(of: image, format: .RGBA8, colorSpace: rgb)
+}
+
+private func mainSubject(_ mask: CVPixelBuffer, choices: IndexSet) -> Int? {
+    guard !choices.isEmpty else { return nil }
+    if choices.count == 1 { return choices.first }
+    guard CVPixelBufferGetPixelFormatType(mask) == kCVPixelFormatType_OneComponent8,
+          CVPixelBufferLockBaseAddress(mask, .readOnly) == kCVReturnSuccess else { return nil }
+    defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+    guard let pixels = CVPixelBufferGetBaseAddress(mask)?.assumingMemoryBound(to: UInt8.self) else { return nil }
+    let width = CVPixelBufferGetWidth(mask)
+    let height = CVPixelBufferGetHeight(mask)
+    let stride = CVPixelBufferGetBytesPerRow(mask)
+    var scores = [Int](repeating: 0, count: 256)
+    for y in 0..<height {
+        for x in 0..<width {
+            let label = Int(pixels[y * stride + x])
+            let nearCenter = x >= width / 4 && x < width * 3 / 4 && y >= height / 4 && y < height * 3 / 4
+            scores[label] += nearCenter ? 3 : 1
+        }
     }
+    return choices.filter { $0 < scores.count && scores[$0] > 0 }.max { scores[$0] < scores[$1] }
 }
 
 private func stylistAdvice(for prompt: String) async -> String? {

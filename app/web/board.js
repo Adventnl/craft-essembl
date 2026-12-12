@@ -63,10 +63,12 @@ class OutfitDraft {
     return this.layout.length >= boardRules.piece_limit;
   }
 
-  add(piece) {
+  add(piece, batchIndex = 0) {
     if (this.full || this.layout.some(slot => slot.id === piece.id)) return false;
     const bounds = this.layout.length ? boardRules.additional_piece : firstPlacement(piece);
-    this.layout.push(placement(piece.id, bounds));
+    const offset = 4 * (batchIndex % 3);
+    const [x, y, w, h] = bounds;
+    this.layout.push(keepInside(placement(piece.id, [x + offset, y + offset, w, h])));
     this.selected = piece.id;
     return true;
   }

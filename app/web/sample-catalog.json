@@ -1,6 +1,9 @@
 {
   "colors": {"Chalk": "Ivory", "Ink": "Black", "Denim": "Blue", "Moss": "Olive", "Clay": "Brown", "Sand": "Beige", "Plum": "Burgundy", "Stone": "Gray"},
-  "occasions": {"Everyday": "Everyday", "Work": "Work", "Evening": "Evening", "Outdoors": "Outdoors"},
+  "occasions": {"Everyday": "Everyday", "Work": "Work", "Evening": "Evening", "Outdoors": "Outdoors",
+    "Casual": "Casual outing", "Formal": "Formal occasion", "Business": "Business meeting", "Date": "Date night",
+    "Wedding": "Wedding", "Workout": "Workout", "Travel": "Travel", "Festival": "Festival",
+    "Beach": "Beach day", "Winter": "Winter outdoors"},
   "styles": [
     {"name": "Minimal", "description": "Clean lines and neutrals"},
     {"name": "Classic", "description": "Tailored and timeless"},

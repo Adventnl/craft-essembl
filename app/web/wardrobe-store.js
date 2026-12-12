@@ -29,12 +29,23 @@ async function browserStore(key, value) {
   }
 }
 
+function normalizeCrop(edges) {
+  if (!edges) return undefined;
+  const { left, top, right, bottom } = edges;
+  return [left, top, right, bottom].every(value => Number.isInteger(value) && value >= 0 && value <= 85)
+    && left + right <= 90 && top + bottom <= 90 ? { left, top, right, bottom } : undefined;
+}
+
 function normalizeWardrobe(saved) {
   if (saved == null) return freshWardrobe();
   if (!Array.isArray(saved.pieces)) throw new Error("Missing wardrobe pieces");
   return {
     pieces: saved.pieces.filter(piece => piece && piece.id != null).map(piece => ({
       ...piece, id: String(piece.id), photo: safePhoto(piece.photo),
+      original: safePhoto(piece.original), backPhoto: safePhoto(piece.backPhoto),
+      material: clean(piece.material, 40), description: clean(piece.description, 600),
+      conditions: Array.isArray(piece.conditions) ? piece.conditions.filter(value => conditions.includes(value)) : [],
+      crop: normalizeCrop(piece.crop),
       name: clean(piece.name, PIECE_NAME_LIMIT), category: validOption(piece.category, categories, "Top"),
       color: validOption(piece.color, colors, "Chalk"), occasion: validOption(piece.occasion, occasions, "Everyday"),
       tags: Array.isArray(piece.tags) ? piece.tags.filter(tag => Object.hasOwn(styles, tag)) : [],

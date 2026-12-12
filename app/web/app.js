@@ -17,11 +17,19 @@ let category = "All";
 let shopCategory = "All";
 let query = "";
 let shopQuery = "";
+let wardrobeSelected;
+let favoriteFilter = false;
+let dailyIndex = 0;
+let pickerQuery = "";
+let pickerCategory = "All";
+let pickerSelected = new Set();
+let pickerSwap = false;
 let setupStep = 0;
 let setupProfile;
 let setupIndex = 0;
 let setupBasics = new Set();
 let brandQuery = "";
+let basicsQuery = "";
 let draft;
 let drag;
 let nudge;
@@ -29,11 +37,6 @@ let ideaRequest = { occasion: "Everyday", weather: "Cool", pin: "" };
 let ideas = [];
 let ideaIndex = 0;
 let sheetType = "";
-let photoDraft;
-let photoPurpose = "closet";
-let cameraStream;
-let cameraRequest = 0;
-let loadingImage = 0;
 let statusTimer;
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(new Date());
 
@@ -76,10 +79,10 @@ function render() {
   finishNudge();
   const views = {
     today: () => todayView(dailyLook(), state, dateLabel),
-    wardrobe: () => wardrobeView(state, wardrobeTab, category, query, item),
+    wardrobe: () => wardrobeView(state, wardrobeTab, category, query, item, favoriteFilter, wardrobeSelected),
     studio: () => studioView(draft, item),
     shop: () => shopView(shopCategory, shopQuery),
-    setup: () => setupView(setupStep, setupProfile, setupIndex, setupBasics, brandQuery, item),
+    setup: () => setupView(setupStep, setupProfile, setupIndex, setupBasics, brandQuery, basicsQuery, item),
   };
   $("#header").innerHTML = page === "setup"
     ? `${round("setup-back", setupStep === 0 ? "Close style profile" : "Previous step", "back")}<span class="wordmark">Style profile</span><span class="date">${setupStep + 1} / ${profileSteps.length}</span>`
@@ -94,6 +97,7 @@ function render() {
 
 function go(next) {
   if (sheet.open) sheet.close();
+  if (next !== "wardrobe") wardrobeSelected = undefined;
   page = next;
   render();
   window.scrollTo(0, 0);
@@ -111,169 +115,6 @@ function sheetError(message) {
   error.hidden = false;
 }
 
-function photoChoice(purpose) {
-  photoPurpose = purpose;
-  photoDraft = undefined;
-  const titles = { closet: "Add clothes", check: "Check your outfit", find: "Find similar pieces" };
-  const descriptions = {
-    closet: "Lay out one piece at a time so it’s easy to see.",
-    check: "Use a full-length photo in good light.",
-    find: "Use a photo of the piece you want to match.",
-  };
-  show("photo-choice", titles[purpose], `<div class="stack"><p>${descriptions[purpose]}</p>
-    ${primary("camera", "Take a photo", "camera")}${btn("library", "Choose a photo", "image")}
-    ${purpose === "closet" ? btn("manual", "Add without a photo", "", { css: "bare" }) : ""}
-    <input id="library" type="file" accept="image/*" hidden>
-    <input id="capture" type="file" accept="image/*" capture="environment" hidden>
-  </div>`);
-}
-
-function stopCamera() {
-  ++cameraRequest;
-  cameraStream?.getTracks().forEach(track => track.stop());
-  cameraStream = undefined;
-}
-
-async function startCamera() {
-  if (!native && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-    $("#capture").click();
-    return;
-  }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    $("#capture").click();
-    return;
-  }
-  const request = ++cameraRequest;
-  show("camera", "Take a photo", `<div class="stack">
-    <video autoplay playsinline muted aria-label="Camera preview"></video>
-    <p id="camera-status">Starting camera…</p>
-    ${primary("snap", "Capture", "camera", { disabled: true })}
-    ${btn("capture", "Choose another source", "image", { value: photoPurpose })}
-  </div>`);
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-    if (request !== cameraRequest || !sheet.open || sheetType !== "camera") {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    cameraStream = stream;
-    const video = $("video");
-    video.srcObject = stream;
-    await video.play();
-    if (request !== cameraRequest) return;
-    $("#camera-status").hidden = true;
-    $("[data-act=snap]").disabled = false;
-  } catch {
-    if (request !== cameraRequest) return;
-    photoChoice(photoPurpose);
-    sheetError("Camera unavailable. Allow camera access or choose a photo.");
-  }
-}
-
-async function decodePhoto(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return image;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-async function usePhoto(source, filename) {
-  const request = ++loadingImage;
-  const purpose = photoPurpose;
-  show("loading-photo", "Reading photo", '<p role="status">Preparing your photo…</p>');
-  try {
-    const image = source instanceof Blob ? await decodePhoto(source) : source;
-    if (!sheet.open || request !== loadingImage) return;
-    const width = image.videoWidth || image.naturalWidth;
-    const height = image.videoHeight || image.naturalHeight;
-    if (!width || !height) throw new Error("Photo had no dimensions");
-    const scale = Math.min(1, 1050 / Math.max(width, height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-    stopCamera();
-    const data = canvas.toDataURL("image/jpeg", .8);
-    const color = colorFromImage(canvas);
-    const tags = native ? await native.postMessage({ kind: "analyze", photo: data }).catch(() => []) : [];
-    if (!sheet.open || request !== loadingImage) return;
-    const category = classifyCategory(filename + " " + (tags || []).join(" "));
-    photoDraft = { photo: data, color, category, labels: tags };
-    if (purpose === "closet") {
-      pieceForm({ photo: data, category, color, name: category ? `${colors[color]} ${{ Top: "top", Bottom: "bottoms", Layer: "layer", Shoes: "shoes", Hat: "hat", Accessory: "accessory" }[category]}` : "" });
-    } else if (purpose === "check") {
-      checkPhoto(photoDraft);
-    } else {
-      findPhoto(photoDraft);
-    }
-  } catch {
-    if (!sheet.open || request !== loadingImage) return;
-    stopCamera();
-    photoChoice(purpose);
-    sheetError("Couldn’t open this photo. Try a JPG, PNG, or another image.");
-  }
-}
-
-function pieceForm(piece = {}) {
-  photoDraft = piece;
-  show("piece-form", piece.id ? "Edit piece" : "Review your piece", `<form id="piece-form" class="stack">
-    ${piece.photo ? panelPhoto(piece) : ""}
-    <label class="field">Name<input name="name" required maxlength="${PIECE_NAME_LIMIT}" value="${esc(piece.name)}" placeholder="e.g. Blue linen shirt"></label>
-    ${select("category", "Category", { "": "Choose a category", ...categories }, piece.category || "")}
-    ${select("color", "Color", colors, piece.color || "Chalk")}
-    <label class="field">Brand (optional)<input name="brand" maxlength="${BRAND_NAME_LIMIT}" value="${esc(piece.brand)}" list="favorite-brands">
-       <datalist id="favorite-brands">${state.profile.brands.map(brand => `<option value="${esc(brand)}"></option>`).join("")}</datalist>
-    </label>
-    ${select("occasion", "Occasion", occasions, piece.occasion || "Everyday")}
-    <button class="action primary" type="submit">${piece.id ? "Save changes" : "Add to wardrobe"}</button></form>`);
-}
-
-function pieceDetail(piece, shop = false) {
-  if (!piece) return;
-  show("piece-detail", piece.name, `<div class="stack">${panelPhoto(piece, true)}
-    <p>${esc([colors[piece.color], categories[piece.category], piece.brand, piece.sample ? "Sample piece" : ""].filter(Boolean).join(" · "))}</p>
-    ${shop ? primary("add-sample", "Add to my wardrobe", "plus", { value: piece.id })
-      : `<div class="button-row">${primary("style-piece", "Style this piece", "sparkle", { value: piece.id })}
-        ${btn("favorite-piece", piece.favorite ? "Unfavorite" : "Favorite", "heart", { value: piece.id })}</div>
-        <div class="button-row">${btn("edit-piece", "Edit", "edit", { value: piece.id })}${btn("confirm-remove-piece", "Remove", "", { value: piece.id })}</div>`}
-  </div>`);
-}
-
-function checkPhoto(value) {
-  const color = colors[value.color].toLowerCase();
-  const recognized = value.category ? `The photo suggests ${categories[value.category].toLowerCase()} with a ${color} tone.`
-    : `The center of the photo has a ${color} tone.`;
-  const advice = ["Chalk", "Sand", "Stone"].includes(value.color)
-    ? "Try one darker piece or accessory for contrast."
-    : "Try repeating that color in one small accessory to tie the look together.";
-  photoDraft = { ...value, name: "Outfit check", summary: recognized + " " + advice };
-  showCheck(photoDraft, false);
-}
-
-function showCheck(value, saved) {
-  show("check-result", "Outfit check", `<div class="stack">${panelPhoto(value, true)}
-    <p>${esc(value.summary)}</p>${saved ? "" : `<p id="ai-tip" hidden></p><div class="button-row">
-    ${primary("save-check", "Save check", "check")}${hasStylist ? btn("check-advice", "Ask stylist", "sparkle") : ""}</div>`}</div>`);
-}
-
-function findPhoto(value) {
-  const results = catalog
-    .map(piece => ({ piece, score: (piece.category === value.category ? 2 : 0) + (piece.color === value.color ? 1 : 0) }))
-    .filter(entry => entry.score)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
-  show("photo-results", "Similar pieces", `<div class="stack">
-    <p>${results.length ? "Closest matches in the sample collection." : "No similar pieces in the sample collection. Try a clear photo of one item."}</p>
-    ${results.length ? productGrid(results.map(({ piece }) => piece), "shop-piece")
-      : btn("capture", "Try another photo", "camera", { value: "find" })}
-    </div>`);
-}
-
 function showIdeas() {
   if (!state.pieces.length) {
     show("no-ideas", "Outfit ideas", `<div class="stack"><p>Add some clothes to get ideas from your wardrobe.</p>${primary("add", "Add clothes", "camera")}</div>`);
@@ -288,7 +129,7 @@ function showIdeas() {
     : chosen.some(piece => piece.sample) ? "Made with sample pieces." : "Made with pieces from your wardrobe.";
   show("ideas", "Outfit ideas", `<div class="stack">
     <form id="idea-form" class="stack">
-      ${select("occasion", "Occasion", occasions, ideaRequest.occasion)}${select("weather", "Weather", { Cool: "Cool", Mild: "Mild", Warm: "Warm" }, ideaRequest.weather)}
+      ${btn("choose-occasion", occasions[ideaRequest.occasion], "", { value: "ideas", title: "Choose occasion" })}${select("weather", "Weather", { Cool: "Cool", Mild: "Mild", Warm: "Warm" }, ideaRequest.weather)}
       ${select("pin", "Keep a piece (optional)", { "": "Any piece", ...Object.fromEntries(state.pieces.map(piece => [piece.id, piece.name])) }, ideaRequest.pin)}
       <button class="action" type="submit">${icon("sparkle")} Refresh ideas</button>
     </form>
@@ -325,10 +166,11 @@ async function requestAdvice(button, prompt, fallback) {
 
 function dailyLook() {
   const occasion = state.profile.occasions[0] || "Everyday";
-  const pieces = styleIdeas(state.pieces, state.profile, occasion, "Cool", "")[0] || [];
+  const choices = styleIdeas(state.pieces, state.profile, occasion, "Cool", "");
+  const pieces = choices[dailyIndex % choices.length] || [];
   const isSample = pieces.every(piece => piece.sample);
-  const name = isSample && !state.profile.complete ? "Denim & soft layers" : labelForLook(pieces, occasion);
-  return { name, occasion, pieces, isSample };
+  const name = dailyIndex === 0 && isSample && !state.profile.complete ? "Denim & soft layers" : labelForLook(pieces, occasion);
+  return { name, occasion, pieces, isSample, alternatives: choices.length > 1 };
 }
 
 function daily() {
@@ -355,11 +197,64 @@ function history(redo) {
   if (draft.restore(redo)) render();
 }
 
+function pickerResults() {
+  const available = state.pieces.filter(piece => !draft.layout.some(slot => slot.id === piece.id)
+    && (pickerCategory === "All" || piece.category === pickerCategory) && matchesPiece(piece, pickerQuery));
+  return available.length ? productGrid(available, pickerSwap ? "swap-pick" : "pick", pickerSwap ? undefined : pickerSelected)
+    : "<p>No matching pieces.</p>";
+}
+
+function pickerAction() {
+  const count = pickerSelected.size;
+  return primary("add-picked", `Add ${count} ${count === 1 ? "piece" : "pieces"}`, "plus", { disabled: !count });
+}
+
 function showPicker(swap) {
-  const choices = state.pieces.filter(piece => !draft.layout.some(slot => slot.id === piece.id));
-  show("picker", swap ? "Choose a replacement" : "Add pieces", `<div class="stack">
-    ${choices.length ? productGrid(choices, swap ? "swap-pick" : "pick")
-      : `<p>All wardrobe pieces are on this board.</p>${primary("add", "Add clothes", "camera")}`}</div>`);
+  pickerSwap = swap;
+  pickerQuery = "";
+  pickerCategory = "All";
+  pickerSelected = new Set();
+  show("picker", swap ? "Choose a replacement" : "Choose your pieces", `<div class="stack">
+    ${search("Search your wardrobe", "picker-search")}
+    <div id="picker-categories">${categoryFilters("picker-category", pickerCategory)}</div>
+    <div id="picker-results">${pickerResults()}</div>
+    ${swap ? "" : `<div id="picker-action">${pickerAction()}</div>`}
+    ${state.pieces.length ? "" : primary("add", "Add clothes", "camera")}</div>`);
+}
+
+function occasionOptions(query = "") {
+  return Object.entries(occasions).filter(([, label]) => label.toLowerCase().includes(query.trim().toLowerCase()))
+    .map(([id, label]) => btn("apply-occasion", label, "", { value: id })).join("") || "<p>No matching occasions.</p>";
+}
+
+function showOccasions(target) {
+  show("occasion", "What’s it for?", `<div class="stack">${search("Search occasions", "occasion-search")}
+    <div id="occasion-results" class="field-grid" data-target="${target}">${occasionOptions()}</div></div>`);
+}
+
+function refreshCollection() {
+  $("#collection").innerHTML = collectionGrid(state.pieces, category, query, favoriteFilter, wardrobeSelected);
+}
+
+async function removePieces(ids) {
+  if (savingCount) return;
+  const removed = new Set(ids);
+  if (await change(next => {
+    next.pieces = next.pieces.filter(piece => !removed.has(piece.id));
+    for (const outfit of next.outfits) outfit.layout = outfit.layout.filter(slot => !removed.has(slot.id));
+  }, removed.size === 1 ? "Piece removed" : "Pieces removed")) {
+    if (draft) {
+      const layout = draft.layout.filter(slot => !removed.has(slot.id));
+      draft.dirty ||= layout.length !== draft.layout.length;
+      draft.layout = layout;
+      draft.undo = [];
+      draft.redo = [];
+      if (removed.has(draft.selected)) draft.selected = undefined;
+    }
+    wardrobeSelected = undefined;
+    sheet.close();
+    render();
+  }
 }
 
 function addBasic(target, piece) {
@@ -394,6 +289,7 @@ function openSetup() {
   setupIndex = 0;
   setupBasics = new Set();
   brandQuery = "";
+  basicsQuery = "";
   go("setup");
 }
 
@@ -435,6 +331,15 @@ const actions = {
   snap: () => usePhoto($("video"), ""),
   manual: () => pieceForm(),
   piece: value => pieceDetail(item(value)),
+  "piece-front": value => pieceDetail(item(value)),
+  "piece-back": value => pieceDetail(item(value), false, "back"),
+  "browse-catalog": () => go("shop"),
+  "next-photo": nextPhoto,
+  "piece-upload": value => { photoSide = value; const input = $("#piece-upload"); input.value = ""; input.click(); },
+  crop: () => { photoDraft = { ...photoDraft, ...pieceFields($("#piece-form")) }; cropView(); },
+  "apply-crop": () => applyCrop(false),
+  "apply-cutout": () => applyCrop(true),
+  "cancel-crop": () => pieceForm(photoDraft),
   "shop-piece": value => pieceDetail(catalog.find(piece => piece.id === value), true),
   "edit-piece": value => pieceForm(item(value)),
   "style-piece": value => { ideaRequest.pin = value; ideaIndex = 0; showIdeas(); },
@@ -442,25 +347,11 @@ const actions = {
     if (await change(next => {
       const piece = next.pieces.find(entry => entry.id === value);
       if (piece) piece.favorite = !piece.favorite;
-    }, "")) pieceDetail(item(value));
+    }, "")) pieceDetail(item(value), false, pieceSide);
   },
   "confirm-remove-piece": value => show("delete", "Remove this piece?", `<div class="stack"><p>It will also be removed from saved outfits.</p>
     ${primary("remove-piece", "Remove piece", "", { value })}${btn("piece", "Keep piece", "", { value })}</div>`),
-  "remove-piece": async value => {
-    if (await change(next => {
-      next.pieces = next.pieces.filter(piece => piece.id !== value);
-      for (const outfit of next.outfits) outfit.layout = outfit.layout.filter(slot => slot.id !== value);
-    }, "Piece removed")) {
-      if (draft) {
-        draft.layout = draft.layout.filter(slot => slot.id !== value);
-        draft.undo = [];
-        draft.redo = [];
-        if (draft.selected === value) draft.selected = undefined;
-      }
-      sheet.close();
-      render();
-    }
-  },
+  "remove-piece": value => removePieces([value]),
   "add-sample": async value => {
     const piece = catalog.find(entry => entry.id === value);
     if (piece && await change(next => addBasic(next, piece), "Piece added")) { wardrobeTab = "pieces"; category = "All"; query = ""; go("wardrobe"); }
@@ -483,7 +374,18 @@ const actions = {
     return requestAdvice(button, `Give one specific styling adjustment. Detected color in photo: ${color}. Visible labels: ${tags || "unknown"}. User styles: ${state.profile.styles.join(", ")}.`,
       `Try pairing ${color.toLowerCase()} with one piece in a contrasting neutral.`);
   },
-  "wardrobe-tab": value => { wardrobeTab = value; render(); },
+  "wardrobe-tab": value => { wardrobeSelected = undefined; wardrobeTab = value; render(); },
+  "filter-favorites": () => { favoriteFilter = !favoriteFilter; render(); },
+  "wardrobe-select": () => { wardrobeSelected = wardrobeSelected ? undefined : new Set(); refreshCollection(); },
+  "wardrobe-toggle": (value, button) => {
+    if (wardrobeSelected.has(value)) wardrobeSelected.delete(value);
+    else wardrobeSelected.add(value);
+    refreshCollection();
+    $("#collection").querySelector(`[data-value="${CSS.escape(value)}"]`)?.focus();
+  },
+  "wardrobe-remove": () => show("delete", "Remove selected pieces?", `<div class="stack"><p>They’ll also be removed from saved outfits.</p>
+    ${primary("remove-selected", "Remove pieces")}${btn("dismiss", "Keep pieces")}</div>`),
+  "remove-selected": () => removePieces([...wardrobeSelected]),
   category: value => { category = value; render(); },
   "shop-category": value => { shopCategory = value; render(); },
   missing: () => {
@@ -493,6 +395,7 @@ const actions = {
       ${btn("browse-shop", "Browse pieces", "arrow")}</div>`);
   },
   "browse-shop": () => go("shop"),
+  "daily-next": () => { ++dailyIndex; render(); },
   "today-look": () => requestBoard(daily()),
   "favorite-look": async () => {
     if (savingCount) return;
@@ -505,6 +408,20 @@ const actions = {
     }, saved ? "Outfit removed from saved" : "Outfit saved")) render();
   },
   "new-board": () => requestBoard(),
+  "start-picker": () => { openBoard(); showPicker(false); },
+  "choose-occasion": showOccasions,
+  "apply-occasion": value => {
+    if ($("#occasion-results").dataset.target === "board") {
+      draft.dirty ||= draft.occasion !== value;
+      draft.occasion = value;
+      sheet.close();
+      render();
+    } else {
+      ideaRequest.occasion = value;
+      ideaIndex = 0;
+      showIdeas();
+    }
+  },
   outfit: value => {
     const entry = state.outfits.find(outfit => outfit.id === value);
     if (entry) requestBoard(entry, entry.id);
@@ -555,13 +472,32 @@ const actions = {
     showPicker(false);
   },
   swap: () => showPicker(true),
+  "picker-category": value => {
+    pickerCategory = value;
+    $("#picker-categories").innerHTML = categoryFilters("picker-category", value);
+    $("#picker-results").innerHTML = pickerResults();
+  },
   pick: value => {
-    if (draft.full || draft.layout.some(slot => slot.id === value)) return;
-    const piece = item(value);
-    if (!piece) return;
-    editBoard(() => draft.add(piece));
-    if (!draft.full) showPicker(false);
-    else sheet.close();
+    if (!pickerSelected.delete(value)) {
+      if (draft.layout.length + pickerSelected.size < boardRules.piece_limit) {
+        pickerSelected.add(value);
+      } else {
+        sheetError("The board is full. Deselect a piece first.");
+        return;
+      }
+    }
+    sheet.querySelector(".error").hidden = true;
+    $("#picker-results").innerHTML = pickerResults();
+    $("#picker-results").querySelector(`[data-value="${CSS.escape(value)}"]`)?.focus();
+    $("#picker-action").innerHTML = pickerAction();
+  },
+  "add-picked": () => {
+    if (!pickerSelected.size) return;
+    editBoard(() => [...pickerSelected].forEach((id, index) => {
+      const piece = item(id);
+      if (piece) draft.add(piece, index);
+    }));
+    sheet.close();
   },
   "swap-pick": value => {
     editBoard(() => {
@@ -629,22 +565,38 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("input", event => {
+  const edge = event.target.dataset.cropEdge;
+  if (edge && cropDraft) {
+    const opposite = { left: "right", right: "left", top: "bottom", bottom: "top" }[edge];
+    const { edges } = cropDraft;
+    edges[edge] = Math.min(Number(event.target.value), 90 - edges[opposite]);
+    event.target.value = edges[edge];
+    $("#crop-box").style.inset = `${edges.top}% ${edges.right}% ${edges.bottom}% ${edges.left}%`;
+  }
   switch (event.target.id) {
-    case "wardrobe-search": query = event.target.value; $("#collection").innerHTML = collectionGrid(state.pieces, category, query); break;
+    case "wardrobe-search": query = event.target.value; refreshCollection(); break;
+    case "picker-search": pickerQuery = event.target.value; $("#picker-results").innerHTML = pickerResults(); break;
+    case "occasion-search": $("#occasion-results").innerHTML = occasionOptions(event.target.value); break;
     case "shop-search": shopQuery = event.target.value; $("#shop-results").innerHTML = shopResults(shopCategory, shopQuery); break;
+    case "basics-search": basicsQuery = event.target.value; $("#basics-results").innerHTML = basicsResults(basicsQuery, setupBasics); break;
     case "brand-search": brandQuery = event.target.value; $("#brands").innerHTML = brandOptions(setupProfile, brandQuery); break;
     case "outfit-name": draft.name = event.target.value; draft.dirty = true; break;
   }
 });
 
 document.addEventListener("change", event => {
-  if (event.target.name === "studio-occasion") {
-    draft.occasion = event.target.value;
-    draft.dirty = true;
-  }
   if (event.target.matches("#library, #capture") && event.target.files[0]) {
+    photoQueue = Array.from(event.target.files);
+    nextPhoto();
+  }
+  if (event.target.matches("#piece-upload") && event.target.files[0]) {
+    photoDraft = { ...photoDraft, ...pieceFields($("#piece-form")) };
+    photoPurpose = "closet";
     const file = event.target.files[0];
-    usePhoto(file, file.name);
+    if (photoSide === "label") {
+      photoSide = undefined;
+      readLabel(file);
+    } else usePhoto(file, file.name);
   }
 });
 
@@ -653,22 +605,18 @@ document.addEventListener("submit", async event => {
   if (form.id === "idea-form") {
     event.preventDefault();
     const data = new FormData(form);
-    ideaRequest = { occasion: data.get("occasion"), weather: data.get("weather"), pin: data.get("pin") };
+    ideaRequest = { occasion: ideaRequest.occasion, weather: data.get("weather"), pin: data.get("pin") };
     ideaIndex = 0;
     showIdeas();
   }
   if (form.id === "piece-form") {
     event.preventDefault();
     if (savingCount) return;
-    const data = new FormData(form);
-    const name = clean(data.get("name"), PIECE_NAME_LIMIT);
-    const category = data.get("category");
-    if (!name || !category) { sheetError("Enter a name and choose a category."); return; }
-    const piece = {
-      ...photoDraft, id: photoDraft.id || newId(), sample: photoDraft.sample || false,
-      favorite: photoDraft.favorite || false, name, category, color: data.get("color"),
-      brand: clean(data.get("brand"), BRAND_NAME_LIMIT), occasion: data.get("occasion"),
-    };
+    const details = pieceFields(form);
+    if (!details.name || !details.category) { sheetError("Enter a name and choose a category."); return; }
+    const { labels, cutout, ...photos } = photoDraft;
+    const piece = { ...photos, ...details, id: photoDraft.id || newId(), sample: photoDraft.sample || false,
+      favorite: photoDraft.favorite || false };
     const editing = Boolean(photoDraft.id);
     if (await change(next => {
       const index = next.pieces.findIndex(entry => entry.id === piece.id);
@@ -676,12 +624,8 @@ document.addEventListener("submit", async event => {
       else next.pieces[index] = piece;
     }, editing ? "Piece updated" : "Piece added")) {
       if (editing) { render(); pieceDetail(piece); }
-      else {
-        wardrobeTab = "pieces";
-        query = "";
-        category = "All";
-        go("wardrobe");
-      }
+      else if (sheet.open && $("#piece-form") === form) nextPhoto();
+      else render();
     }
   }
 });
@@ -689,6 +633,8 @@ document.addEventListener("submit", async event => {
 sheet.addEventListener("close", () => {
   if (sheet.open) return;
   stopCamera();
+  photoQueue = [];
+  photoDraft = photoSide = cropDraft = undefined;
   ++loadingImage;
 });
 

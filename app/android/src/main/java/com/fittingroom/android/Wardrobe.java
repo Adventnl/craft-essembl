@@ -29,8 +29,37 @@ final class Wardrobe {
     static final List<String> FITS = Arrays.asList("Regular", "Relaxed", "Oversized", "Slim", "Tailored");
     static final List<String> WARMTH = Arrays.asList("All-season", "Lightweight", "Warm");
 
+    static final class PieceDetails {
+        static final PieceDetails EMPTY = new PieceDetails("", "", "", "", false, false);
+        final String backPhoto, material, conditions, description;
+        final boolean patterned, printed;
+
+        PieceDetails(String backPhoto, String material, String conditions, String description, boolean patterned, boolean printed) {
+            this.backPhoto = backPhoto;
+            this.material = material;
+            this.conditions = conditions;
+            this.description = description;
+            this.patterned = patterned;
+            this.printed = printed;
+        }
+
+        static PieceDetails read(JSONObject json) {
+            if (json == null) return EMPTY;
+            return new PieceDetails(json.optString("backPhoto"), json.optString("material"), json.optString("conditions"),
+                json.optString("description"), json.optBoolean("patterned"), json.optBoolean("printed"));
+        }
+
+        JSONObject json() throws JSONException {
+            return new JSONObject().put("backPhoto", backPhoto).put("material", material).put("conditions", conditions)
+                .put("description", description).put("patterned", patterned).put("printed", printed);
+        }
+    }
+
     static final class Piece {
         final String id, name, category, color, occasion, brand, asset, photo, fit, warmth;
+        final String originalPhoto;
+        final PhotoCrop.Bounds crop;
+        final PieceDetails details;
         final List<String> tags;
         final boolean sample, favorite;
 
@@ -41,6 +70,23 @@ final class Wardrobe {
 
         Piece(String id, String name, String category, String color, String occasion, String brand,
               String asset, String photo, List<String> tags, boolean sample, boolean favorite, String fit, String warmth) {
+            this(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite, fit, warmth,
+                "", PhotoCrop.Bounds.FULL);
+        }
+
+        Piece(String id, String name, String category, String color, String occasion, String brand,
+              String asset, String photo, List<String> tags, boolean sample, boolean favorite, String fit, String warmth,
+              String originalPhoto, PhotoCrop.Bounds crop) {
+            this(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite,
+                fit, warmth, originalPhoto, crop, PieceDetails.EMPTY);
+        }
+
+        Piece(String id, String name, String category, String color, String occasion, String brand,
+              String asset, String photo, List<String> tags, boolean sample, boolean favorite, String fit, String warmth,
+              String originalPhoto, PhotoCrop.Bounds crop, PieceDetails details) {
+            this.details = details;
+            this.originalPhoto = originalPhoto;
+            this.crop = crop;
             this.id = id;
             this.name = name;
             this.category = category;
@@ -60,18 +106,19 @@ final class Wardrobe {
             this(j.optString("id"), j.optString("name"), option(j.optString("category"), CATEGORIES),
                 j.optString("color", "Ivory"), option(j.optString("occasion"), OCCASIONS),
                 j.optString("brand"), j.optString("asset"), j.optString("photo"), strings(j.optJSONArray("tags")),
-                j.optBoolean("sample"), j.optBoolean("favorite"), j.optString("fit"), j.optString("warmth", "All-season"));
+                j.optBoolean("sample"), j.optBoolean("favorite"), j.optString("fit"), j.optString("warmth", "All-season"),
+                j.optString("originalPhoto"), PhotoCrop.Bounds.read(j.optJSONObject("crop")), PieceDetails.read(j.optJSONObject("details")));
         }
 
         Piece copy(boolean sample, boolean favorite) {
-            return new Piece(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite, fit, warmth);
+            return new Piece(id, name, category, color, occasion, brand, asset, photo, tags, sample, favorite, fit, warmth, originalPhoto, crop, details);
         }
 
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("name", name).put("category", category).put("color", color)
                 .put("occasion", occasion).put("brand", brand).put("asset", asset).put("photo", photo)
                 .put("tags", new JSONArray(tags)).put("sample", sample).put("favorite", favorite)
-                .put("fit", fit).put("warmth", warmth);
+                .put("fit", fit).put("warmth", warmth).put("originalPhoto", originalPhoto).put("crop", crop.json()).put("details", details.json());
         }
     }
 
@@ -406,7 +453,7 @@ final class Wardrobe {
     }
 
     boolean usesPhoto(String file) {
-        return pieces.stream().anyMatch(piece -> piece.photo.equals(file))
+        return pieces.stream().anyMatch(piece -> piece.photo.equals(file) || piece.originalPhoto.equals(file) || piece.details.backPhoto.equals(file))
             || checks.stream().anyMatch(check -> check.photo.equals(file));
     }
 

@@ -300,35 +300,71 @@ final class Studio {
         app.showSheet("boardPicker", swap ? "Swap a piece" : "Add pieces", 0, content -> {
             if (available.isEmpty()) content.addView(app.components.empty("hanger", "No more pieces", "Add clothes to expand your wardrobe.",
                 app.components.primary("Add clothes", "plus", () -> app.photoFlow.choose(PhotoFlow.Mode.BOARD))));
-            else app.screens.piecePicker(content, available, item -> pick(item, swap));
+            else if (swap) app.screens.piecePicker(content, available, this::swap);
+            else batchPicker(content, available);
         });
     }
 
-    private void pick(Wardrobe.Piece piece, boolean swap) {
-        if (index(piece.id) >= 0) return;
-        List<Wardrobe.Slot> next = new ArrayList<>(board.slots);
-        if (swap) {
-            int selected = index(board.selected);
-            if (selected < 0) return;
-            Wardrobe.Piece previous = app.wardrobe.piece(board.selected);
-            if (previous != null && !previous.sample) {
-                try {
-                    app.wardrobe.memory.swap(previous, piece);
-                    if (!app.saveState("")) return;
-                } catch (JSONException error) {
-                    app.notifyUser("Couldn’t save the swap.");
+    private void batchPicker(LinearLayout content, List<Wardrobe.Piece> available) {
+        List<Wardrobe.Piece> selected = new ArrayList<>();
+        LinearLayout action = ui.column();
+        content.addView(action, ui.match());
+        Runnable updateAction = () -> {
+            action.removeAllViews();
+            int count = selected.size();
+            String label = count == 0 ? "Add pieces" : "Add " + count + (count == 1 ? " piece" : " pieces");
+            View add = app.components.primary(label, "check", () -> {
+                if (board == null || selected.size() > remaining() || selected.stream().anyMatch(piece -> index(piece.id) >= 0)) return;
+                board.selected = selected.get(selected.size() - 1).id;
+                addCaptured(selected);
+            });
+            ui.enable(add, count > 0);
+            action.addView(add, ui.match());
+        };
+        updateAction.run();
+        LinearLayout picker = ui.column();
+        ui.add(content, picker, 9);
+        app.screens.searchablePieces(picker, available, piece -> {
+            LinearLayout holder = ui.column();
+            fillPickCard(holder, piece, selected, updateAction);
+            return holder;
+        });
+    }
+
+    private void fillPickCard(LinearLayout holder, Wardrobe.Piece piece, List<Wardrobe.Piece> selected, Runnable updateAction) {
+        holder.removeAllViews();
+        holder.addView(app.components.product(piece, selected.contains(piece), app.photoHeight(), () -> {
+            if (!selected.remove(piece)) {
+                if (selected.size() >= remaining()) {
+                    app.notifyUser("The board is full. Deselect a piece first.");
                     return;
                 }
+                selected.add(piece);
             }
-            next.set(selected, next.get(selected).withId(piece.id));
-        } else {
-            if (next.size() >= BoardRules.PIECE_LIMIT) return;
-            next = withAdded(Collections.singletonList(piece));
+            fillPickCard(holder, piece, selected, updateAction);
+            updateAction.run();
+        }), ui.match());
+    }
+
+    private void swap(Wardrobe.Piece piece) {
+        if (index(piece.id) >= 0) return;
+        int selected = index(board.selected);
+        if (selected < 0) return;
+        Wardrobe.Piece previous = app.wardrobe.piece(board.selected);
+        if (previous != null && !previous.sample) {
+            try {
+                app.wardrobe.memory.swap(previous, piece);
+                if (!app.saveState("")) return;
+            } catch (JSONException error) {
+                app.notifyUser("Couldn’t save the swap.");
+                return;
+            }
         }
+        List<Wardrobe.Slot> next = new ArrayList<>(board.slots);
+        next.set(selected, next.get(selected).withId(piece.id));
         board.selected = piece.id;
         commit(next, true);
-        if (swap || next.size() == BoardRules.PIECE_LIMIT) app.closeSheet();
-        else { app.notifyUser("Piece added to board"); picker(false); }
+        app.closeSheet();
     }
 
     private void move(Wardrobe.Slot position) {

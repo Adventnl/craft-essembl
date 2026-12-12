@@ -19,7 +19,7 @@ import org.json.JSONObject;
 
 final class Stylist {
     enum Action {
-        INSPECT("inspect"), CHECK("check"), IDEAS("ideas"), STATUS("status");
+        INSPECT("inspect"), LABEL("label"), CHECK("check"), IDEAS("ideas"), STATUS("status");
 
         private final String path;
 

@@ -189,7 +189,7 @@ final class Screens {
             LinearLayout cards = ui.column(), more = ui.column();
             results.addView(cards, ui.match());
             ui.add(results, more, 8);
-            appendPieces(cards, more, filtered, 0, app.photoFlow::piece);
+            appendPieces(cards, more, filtered, 0, piece -> product(piece, app.photoFlow::piece));
         }
     }
 
@@ -202,6 +202,10 @@ final class Screens {
 
     private void catalog(LinearLayout page) {
         page.addView(app.components.pageTitle("Catalog", null));
+        LinearLayout tools = ui.row();
+        ui.equal(tools, app.components.secondary("Find similar", "camera", () -> app.photoFlow.choose(PhotoFlow.Mode.FIND)),
+            app.components.secondary("Should I buy this?", null, () -> app.photoFlow.choose(PhotoFlow.Mode.COMPARE)), 8);
+        ui.add(page, tools, 10);
         LinearLayout results = ui.column();
         ui.add(page, app.components.search("Search clothing types", catalogQuery, value -> {
             catalogQuery = value;
@@ -251,32 +255,39 @@ final class Screens {
     }
 
     void piecePicker(LinearLayout content, List<Wardrobe.Piece> pieces, Consumer<Wardrobe.Piece> select) {
-        LinearLayout results = ui.column();
-        content.addView(app.components.search("Search pieces", "", query -> pickerResults(results, pieces, query, select)), ui.match());
-        ui.add(content, results, 9);
-        pickerResults(results, pieces, "", select);
+        searchablePieces(content, pieces, piece -> product(piece, select));
     }
 
-    private void pickerResults(LinearLayout results, List<Wardrobe.Piece> pieces, String query, Consumer<Wardrobe.Piece> select) {
+    void searchablePieces(LinearLayout content, List<Wardrobe.Piece> pieces, java.util.function.Function<Wardrobe.Piece, View> card) {
+        LinearLayout results = ui.column();
+        content.addView(app.components.search("Search pieces", "", query -> pickerResults(results, pieces, query, card)), ui.match());
+        ui.add(content, results, 9);
+        pickerResults(results, pieces, "", card);
+    }
+
+    private View product(Wardrobe.Piece piece, Consumer<Wardrobe.Piece> select) {
+        return app.components.product(piece, false, app.photoHeight(), () -> select.accept(piece));
+    }
+
+    private void pickerResults(LinearLayout results, List<Wardrobe.Piece> pieces, String query, java.util.function.Function<Wardrobe.Piece, View> card) {
         results.removeAllViews();
         List<Wardrobe.Piece> matches = filter(pieces, "All", query);
         LinearLayout cards = ui.column(), more = ui.column();
         results.addView(cards, ui.match());
         ui.add(results, more, 8);
         if (matches.isEmpty()) results.addView(ui.body("No matching pieces."));
-        else appendPieces(cards, more, matches, 0, select);
+        else appendPieces(cards, more, matches, 0, card);
     }
 
     private void appendPieces(LinearLayout cards, LinearLayout more, List<Wardrobe.Piece> pieces, int offset,
-                              Consumer<Wardrobe.Piece> select) {
+                              java.util.function.Function<Wardrobe.Piece, View> card) {
         int end = Math.min(offset + CATALOG_PAGE, pieces.size());
         LinearLayout batch = ui.column();
-        app.components.grid(batch, pieces.subList(offset, end), app.columns(),
-            piece -> app.components.product(piece, false, app.photoHeight(), () -> select.accept(piece)), false);
+        app.components.grid(batch, pieces.subList(offset, end), app.columns(), card, false);
         ui.add(cards, batch, offset == 0 ? 0 : 9);
         more.removeAllViews();
         if (end < pieces.size()) more.addView(app.components.secondary("Show more pieces", null,
-            () -> appendPieces(cards, more, pieces, end, select)), ui.match());
+            () -> appendPieces(cards, more, pieces, end, card)), ui.match());
     }
 
     private static List<String> wardrobeCategories() {
@@ -297,7 +308,7 @@ final class Screens {
         List<Wardrobe.Piece> filtered = new ArrayList<>();
         for (Wardrobe.Piece piece : source) if (!piece.sample &&
             (category.equals("All") || category.equals(piece.category) || (category.equals("Favorites") && piece.favorite)) &&
-            (piece.name + " " + piece.brand + " " + piece.color + " " + piece.category).toLowerCase(Locale.ROOT).contains(term))
+            (piece.name + " " + piece.brand + " " + piece.color + " " + piece.category + " " + piece.details.material).toLowerCase(Locale.ROOT).contains(term))
             filtered.add(piece);
         return filtered;
     }

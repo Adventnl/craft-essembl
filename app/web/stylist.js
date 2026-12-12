@@ -11,8 +11,16 @@ function setSampleCatalog(data) {
   catalog = data.pieces.map(({ asset, ...piece }) => ({ ...piece, photo: `pieces/${asset}.webp`, sample: true }));
 }
 
+const occasionGroups = { Casual: "Everyday", Formal: "Evening", Business: "Work", Date: "Evening",
+  Wedding: "Evening", Workout: "Outdoors", Travel: "Everyday", Festival: "Outdoors", Beach: "Outdoors", Winter: "Outdoors" };
 const baseSlots = ["Top", "Bottom", "Shoes"];
 const neutral = new Set(["Chalk", "Ink", "Denim", "Sand", "Stone"]);
+
+function matchesPiece(piece, query) {
+  const text = [piece.name, piece.brand, piece.material, colors[piece.color], categories[piece.category]]
+    .filter(Boolean).join(" ").toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
+}
 
 function wardrobeForStyling(pieces, pin) {
   const own = pieces.filter(piece => !piece.sample);
@@ -39,7 +47,7 @@ function styleIdeas(collection, profile, occasion, weather, pin) {
   const pinned = pieces.find(piece => piece.id === pin);
   const signals = styleSignals(profile);
   function scorePiece(piece) {
-    return (piece.occasion === occasion ? 3 : piece.occasion === "Everyday" ? 1 : -1)
+    return (piece.occasion === occasion ? 3 : piece.occasion === occasionGroups[occasion] ? 2 : piece.occasion === "Everyday" ? 1 : -1)
       + (profile.brands?.includes(piece.brand) ? 2 : 0)
       + (piece.favorite ? 1 : 0)
       + (signals.colors.get(piece.color) || 0)
@@ -82,37 +90,4 @@ function missingPieces(pieces) {
   const counts = baseSlots.map(category => [category, owned.filter(piece => piece.category === category).length]);
   counts.sort((a, b) => a[1] - b[1]);
   return [`More ${categories[counts[0][0]].toLowerCase()}`];
-}
-
-function classifyCategory(text) {
-  const patterns = [
-    ["Shoes", /sneaker|shoe|loafers?|boots?|footwear|sandal|trainer/],
-    ["Bottom", /jeans|denim pants|chino|trouser|shorts|skirt|pants|leggings|bottom/],
-    ["Layer", /jacket|coat|blazer|cardigan|outerwear|parka|hoodie/],
-    ["Hat", /hat|beanie|cap\b|headwear/],
-    ["Accessory", /bag\b|handbag|belt|wristwatch|watch\b|scarf|purse|jewelry|sunglass/],
-    ["Top", /t.?shirt|shirt|sweater|blouse|jersey|pullover|knit|tank.?top|apparel|clothing/],
-  ];
-  return patterns.find(([, re]) => re.test(text.toLowerCase()))?.[0];
-}
-
-function colorFromImage(canvas) {
-  const palette = {
-    Chalk: [226, 219, 199], Ink: [41, 40, 43], Denim: [63, 91, 143], Moss: [96, 106, 64],
-    Clay: [119, 70, 50], Sand: [174, 144, 113], Plum: [126, 61, 84], Stone: [126, 126, 128],
-  };
-  const x = Math.floor(canvas.width * .3);
-  const y = Math.floor(canvas.height * .3);
-  const data = canvas.getContext("2d").getImageData(x, y, Math.max(1, Math.floor(canvas.width * .4)), Math.max(1, Math.floor(canvas.height * .4))).data;
-  const counts = Object.fromEntries(Object.keys(palette).map(color => [color, 0]));
-  for (let i = 0; i < data.length; i += 32) {
-    const [r, g, b, alpha] = data.subarray(i, i + 4);
-    if (alpha < 180 || Math.min(r, g, b) > 246) continue;
-    const nearest = Object.entries(palette).reduce(([best, distance], [color, reference]) => {
-      const next = (r - reference[0]) ** 2 + (g - reference[1]) ** 2 + (b - reference[2]) ** 2;
-      return next < distance ? [color, next] : [best, distance];
-    }, ["Chalk", Infinity])[0];
-    ++counts[nearest];
-  }
-  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
 }

@@ -91,6 +91,22 @@ final class Photos {
             decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
+        return write(bitmap);
+    }
+
+    String crop(String file, PhotoCrop.Bounds bounds) throws IOException {
+        if (bounds == PhotoCrop.Bounds.FULL) return file;
+        if (!PHOTO_NAME.matcher(file).matches()) throw new IOException("Invalid photo");
+        Bitmap source = BitmapFactory.decodeFile(new File(directory, file).getPath());
+        if (source == null) throw new IOException("Could not open photo");
+        int left = bounds.left * source.getWidth() / 1000;
+        int top = bounds.top * source.getHeight() / 1000;
+        int right = Math.max(left + 1, bounds.right * source.getWidth() / 1000);
+        int bottom = Math.max(top + 1, bounds.bottom * source.getHeight() / 1000);
+        return write(Bitmap.createBitmap(source, left, top, right - left, bottom - top));
+    }
+
+    private String write(Bitmap bitmap) throws IOException {
         String file = Wardrobe.id() + ".jpg";
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Photo storage unavailable");
         try (FileOutputStream target = new FileOutputStream(new File(directory, file))) {

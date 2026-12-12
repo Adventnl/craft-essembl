@@ -21,7 +21,11 @@ app/android/connect-chatgpt.sh
 
 Keep the companion running and open Settings in Fitting Room to check the connection. If multiple devices are attached, set `ANDROID_SERIAL` to the intended device first.
 
-Choose **Use ChatGPT** to send the selected photo for recognition or an outfit check. Choose **Ask ChatGPT** on an outfit to send eligible garment details and relevant preferences. Outfit suggestions use current wardrobe item IDs. Other wardrobe and Studio actions work offline.
+In **Add clothes**, choose **Scan your clothes** or **Choose photos**, then **Identify clothes**. ChatGPT suggests garment types, colors, and visible brands. Each detection uses a crop of the selected photo. Open the detected piece to adjust the crop, correct its details, or read a close-up label photo before saving. Manual entry and crop editing work offline.
+
+Choose **Check with ChatGPT** to send a photo for outfit feedback, or **Ask ChatGPT** to send eligible garment details and style preferences for outfit ideas.
+
+The macOS app and browser both suggest a crop locally. In the macOS app, Apple Vision also identifies clothing, reads labels, and can remove the background inside an adjusted crop.
 
 ## App source
 

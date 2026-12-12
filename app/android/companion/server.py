@@ -35,10 +35,13 @@ def array(items):
 
 
 STR = {"type": "string"}
-GARMENT = obj(type_id=STR, color=STR, hex=STR)
+INTEGER = {"type": "integer"}
+GARMENT = obj(type_id=STR, color=STR, hex=STR, brand=STR,
+              bounds=obj(left=INTEGER, top=INTEGER, right=INTEGER, bottom=INTEGER))
 SCHEMAS = {
     "/inspect": obj(garments=array(GARMENT)),
     "/check": obj(color=STR, note=STR),
+    "/label": obj(brand=STR),
     "/ideas": obj(looks=array(obj(title=STR, note=STR, ids=array(STR)))),
 }
 SYSTEM = (
@@ -54,7 +57,15 @@ PROMPTS = {
         "Return up to eight distinct visible clothing and footwear pieces, in visual prominence order. "
         "Use the closest available catalog type_id for each. Estimate fabric's representative dominant RGB "
         "color as #RRGGBB (ignore lighting, background and skin), plus a short plain-English color name. "
+        "For each piece return a tight rectangular bounding box around all visible fabric and sleeves, "
+        "using integer coordinates normalized to 0–1000 from the top-left of the full photograph. "
+        "Include a small margin and identify the piece's brand only when a readable label or distinctive logo supports it. "
+        "Use an empty brand when unclear. Exclude brands visible on other objects. "
         "Return an empty array when there is no visible clothing. The catalog follows.\n"
+    ),
+    "/label": (
+        "Read the brand from the attached garment label or clear logo. Return the most likely visible "
+        "brand using its standard name. If there is no readable brand or recognizable logo, return an empty string."
     ),
     "/check": (
         "Review the visible outfit photo in two short, actionable sentences. Consider the user's saved "
@@ -88,6 +99,8 @@ def matches_schema(value, schema):
         return isinstance(value, str)
     if schema["type"] == "array":
         return isinstance(value, list) and all(matches_schema(item, schema["items"]) for item in value)
+    if schema["type"] == "integer":
+        return type(value) is int
     properties = schema["properties"]
     return isinstance(value, dict) and value.keys() == properties.keys() and all(
         matches_schema(value[name], field) for name, field in properties.items()
@@ -96,7 +109,7 @@ def matches_schema(value, schema):
 
 def run_inference(path, body, cli):
     photo = None
-    if path in ("/inspect", "/check"):
+    if path in ("/inspect", "/check", "/label"):
         try:
             photo = base64.b64decode(body.get("image"), validate=True)
         except (TypeError, ValueError) as error:
