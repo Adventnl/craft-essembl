@@ -276,7 +276,10 @@ final class Suggestions {
                 String token = Integer.toString(tokens.size() + 1);
                 tokens.put(token, piece.id);
                 if (piece.id.equals(pin)) pinToken = token;
-                inventory.put(StyleMemory.describe(piece).put("id", token).put("favorite", piece.favorite));
+                JSONObject details = StyleMemory.describe(piece).put("id", token).put("favorite", piece.favorite);
+                if (!piece.details.description.isEmpty()) details.put("appearance", piece.details.description);
+                if (!piece.details.material.isEmpty()) details.put("material", piece.details.material);
+                inventory.put(details);
             }
             body = app.wardrobe.memory.context(app.wardrobe).put("wardrobe", inventory)
                 .put("occasion", occasion).put("weather", comfort).put("pin", pinToken);

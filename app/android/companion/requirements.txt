@@ -1,0 +1,2 @@
+cryptography>=46
+PyJWT[crypto]>=2.10
