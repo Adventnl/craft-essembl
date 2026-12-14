@@ -30,12 +30,13 @@ final class Wardrobe {
     static final List<String> WARMTH = Arrays.asList("All-season", "Lightweight", "Warm");
 
     static final class PieceDetails {
-        static final PieceDetails EMPTY = new PieceDetails("", "", "", "", false, false);
-        final String backPhoto, material, conditions, description;
+        static final PieceDetails EMPTY = new PieceDetails(java.util.Collections.emptyList(), "", "", "", false, false);
+        final List<String> extraPhotos;
+        final String material, conditions, description;
         final boolean patterned, printed;
 
-        PieceDetails(String backPhoto, String material, String conditions, String description, boolean patterned, boolean printed) {
-            this.backPhoto = backPhoto;
+        PieceDetails(List<String> extraPhotos, String material, String conditions, String description, boolean patterned, boolean printed) {
+            this.extraPhotos = java.util.Collections.unmodifiableList(new ArrayList<>(extraPhotos));
             this.material = material;
             this.conditions = conditions;
             this.description = description;
@@ -45,12 +46,15 @@ final class Wardrobe {
 
         static PieceDetails read(JSONObject json) {
             if (json == null) return EMPTY;
-            return new PieceDetails(json.optString("backPhoto"), json.optString("material"), json.optString("conditions"),
+            List<String> photos = strings(json.optJSONArray("extraPhotos"));
+            String legacyBack = json.optString("backPhoto");
+            if (!legacyBack.isEmpty() && !photos.contains(legacyBack)) photos.add(0, legacyBack);
+            return new PieceDetails(photos, json.optString("material"), json.optString("conditions"),
                 json.optString("description"), json.optBoolean("patterned"), json.optBoolean("printed"));
         }
 
         JSONObject json() throws JSONException {
-            return new JSONObject().put("backPhoto", backPhoto).put("material", material).put("conditions", conditions)
+            return new JSONObject().put("extraPhotos", new JSONArray(extraPhotos)).put("material", material).put("conditions", conditions)
                 .put("description", description).put("patterned", patterned).put("printed", printed);
         }
     }
@@ -453,7 +457,7 @@ final class Wardrobe {
     }
 
     boolean usesPhoto(String file) {
-        return pieces.stream().anyMatch(piece -> piece.photo.equals(file) || piece.originalPhoto.equals(file) || piece.details.backPhoto.equals(file))
+        return pieces.stream().anyMatch(piece -> piece.photo.equals(file) || piece.originalPhoto.equals(file) || piece.details.extraPhotos.contains(file))
             || checks.stream().anyMatch(check -> check.photo.equals(file));
     }
 

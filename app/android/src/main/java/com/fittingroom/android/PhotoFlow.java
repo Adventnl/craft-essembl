@@ -38,7 +38,8 @@ final class PhotoFlow {
         }
     }
 
-    private static final int CAMERA = 81, PICKER = 82, LABEL_PICKER = 83, BACK_PICKER = 84, FRONT_PICKER = 85, MAX_PHOTOS = 8;
+    private static final int CAMERA = 81, PICKER = 82, LABEL_PICKER = 83, FORM_PICKER = 84, FRONT_PICKER = 85;
+    private static final int ANALYSIS_BATCH = 6;
     private static final String FLOW = "photoFlow";
     static final List<String> COLORS = Arrays.asList("White", "Ivory", "Black", "Navy", "Blue", "Green",
         "Olive", "Brown", "Tan", "Beige", "Burgundy", "Red", "Pink", "Orange", "Yellow", "Purple", "Gray");
@@ -209,6 +210,7 @@ final class PhotoFlow {
         newCategory = category;
         active = true;
         showChoice();
+        if (mode == Mode.CLOSET) camera();
     }
 
     private void showChoice() {
@@ -221,9 +223,9 @@ final class PhotoFlow {
             default: title = "Add clothes";
         }
         app.showSheet(FLOW, title, 0, content -> {
-            content.addView(app.components.primary(purpose == Mode.CLOSET ? "Scan your clothes" : "Take a photo", "camera", this::camera));
-            ui.add(content, app.components.secondary(purpose == Mode.CLOSET ? "Choose photos" : "Choose a photo", "photo", this::library), 8);
-            if (purpose == Mode.CLOSET || purpose == Mode.BOARD)
+            content.addView(app.components.primary("Take a photo", "camera", this::camera));
+            ui.add(content, app.components.secondary("Choose a photo", "photo", () -> pickPhotos(PICKER, 1)), 8);
+            if (purpose == Mode.BOARD)
                 ui.add(content, app.components.secondary("Enter manually", "plus", () -> enter("")), 8);
             if (!allowsManual()) ui.add(content, app.components.secondary("ChatGPT connection", "spark",
                 () -> app.connectionHelp(FLOW, this::showChoice)), 8);
@@ -245,32 +247,36 @@ final class PhotoFlow {
         }
     }
 
-    private void library() {
+    private void pickPhotos(int request, int limit) {
         if (waiting) return;
+        if (Build.VERSION.SDK_INT >= 33) {
+            Intent pick = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            if (limit > 1) pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
+                Math.min(limit, MediaStore.getPickImagesMaxLimit()));
+            try {
+                app.startActivityForResult(pick, request);
+                waiting = true;
+                return;
+            } catch (ActivityNotFoundException ignored) {}
+        }
         try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                Intent pick = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
-                if (purpose == Mode.CLOSET) pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
-                    Math.min(MAX_PHOTOS, MediaStore.getPickImagesMaxLimit()));
-                app.startActivityForResult(pick, PICKER);
-            } else openDocument();
+            app.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, limit > 1), request);
             waiting = true;
-        } catch (ActivityNotFoundException error) {
-            try { openDocument(); waiting = true; }
-            catch (ActivityNotFoundException unavailable) { app.notifyUser("Photo picker unavailable."); }
+        } catch (ActivityNotFoundException unavailable) {
+            app.notifyUser("Photo picker unavailable.");
         }
     }
 
-    private void openDocument() {
-        app.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, purpose == Mode.CLOSET), PICKER);
-    }
-
     void result(int request, int result, Intent data) {
-        if (request == BACK_PICKER || request == FRONT_PICKER) {
+        if (request == FORM_PICKER || request == FRONT_PICKER || (request == CAMERA && form != null)) {
             waiting = false;
-            if (form != null && result == Activity.RESULT_OK && data != null && data.getData() != null)
-                readFormPhoto(form, data.getData(), request == FRONT_PICKER);
+            boolean camera = request == CAMERA;
+            if (result == Activity.RESULT_OK && form != null) {
+                List<Uri> uris = camera ? java.util.Collections.singletonList(CaptureProvider.URI) : selectedPhotos(data, Integer.MAX_VALUE);
+                if (!uris.isEmpty()) readFormPhotos(form, uris, request == FRONT_PICKER, camera);
+                else app.notifyUser("Choose a photo and try again.");
+            } else if (camera) CaptureProvider.file(app).delete();
             return;
         }
         if (request == LABEL_PICKER) {
@@ -292,19 +298,8 @@ final class PhotoFlow {
             if (camera) CaptureProvider.file(app).delete();
             return;
         }
-        List<Uri> uris = new ArrayList<>();
-        if (camera) uris.add(CaptureProvider.URI);
-        else if (data != null) {
-            ClipData clip = data.getClipData();
-            if (clip != null) {
-                int limit = purpose == Mode.CLOSET ? MAX_PHOTOS : 1;
-                for (int index = 0; index < Math.min(limit, clip.getItemCount()); index++) {
-                    Uri uri = clip.getItemAt(index).getUri();
-                    if (uri != null) uris.add(uri);
-                }
-            }
-            if (uris.isEmpty() && data.getData() != null) uris.add(data.getData());
-        }
+        List<Uri> uris = camera ? java.util.Collections.singletonList(CaptureProvider.URI)
+            : selectedPhotos(data, 1);
         if (uris.isEmpty()) {
             app.notifyUser("Choose a photo and try again.");
             return;
@@ -326,11 +321,26 @@ final class PhotoFlow {
                 files.addAll(decoded);
                 unread = uris.size() - decoded.size();
                 if (decoded.isEmpty()) {
-                    showChoice();
-                    app.notifyUser("Couldn’t open those photos. Choose another.");
+                    String error = "Couldn’t open the photo. Try again.";
+                    if (files.isEmpty()) {
+                        showChoice();
+                        app.notifyUser(error);
+                    } else photoReady(error);
                 } else photoReady("");
             });
         });
+    }
+
+    private List<Uri> selectedPhotos(Intent data, int limit) {
+        List<Uri> uris = new ArrayList<>();
+        if (data == null) return uris;
+        ClipData clip = data.getClipData();
+        if (clip != null) for (int index = 0; index < Math.min(limit, clip.getItemCount()); index++) {
+            Uri uri = clip.getItemAt(index).getUri();
+            if (uri != null) uris.add(uri);
+        }
+        if (uris.isEmpty() && data.getData() != null) uris.add(data.getData());
+        return uris;
     }
 
     private boolean current(int requestId) {
@@ -347,10 +357,14 @@ final class PhotoFlow {
     }
 
     private boolean allowsManual() {
-        return purpose == Mode.CLOSET || purpose == Mode.BOARD || purpose == Mode.OUTFIT;
+        return purpose == Mode.BOARD || purpose == Mode.OUTFIT;
     }
 
     private void photoReady(String error) {
+        if (purpose == Mode.CLOSET) {
+            showCapturedPiece(error);
+            return;
+        }
         if (processed >= files.size()) { review(); return; }
         String file = files.get(processed);
         boolean manual = allowsManual();
@@ -386,6 +400,85 @@ final class PhotoFlow {
                     app.refresh();
                 } else photoReady("");
             }), 8);
+        });
+    }
+
+    private void showCapturedPiece(String error) {
+        app.showSheet(FLOW, "Photo captured", 0, content -> {
+            int count = files.size();
+            content.addView(app.components.image("", files.get(count - 1), 200, false), ui.match());
+            if (count > 1) ui.add(content, ui.body(count + " photos of this piece"), 8);
+            if (!error.isEmpty()) ui.add(content, ui.body(error), 8);
+            ui.add(content, app.components.primary("Next piece", "plus", () -> identifyCapturedPiece(true)), 10);
+            ui.add(content, app.components.secondary("Take another of this piece", "camera", this::camera), 8);
+            ui.add(content, app.components.secondary("Done", "check", () -> identifyCapturedPiece(false)), 8);
+        });
+    }
+
+    private void identifyCapturedPiece(boolean next) {
+        if (!app.stylist.paired()) {
+            app.connectionHelp(FLOW, () -> showCapturedPiece(""));
+            return;
+        }
+        List<String> views = new ArrayList<>(files);
+        identifyBatch(++generation, views, 0, null, result -> {
+            Garments.Type type = app.garments.find(result.optString("type_id"));
+            String color = Wardrobe.clean(result.optString("color"), 35);
+            if (type == null || !Wardrobe.CLOTHING.contains(type.category) || color.isEmpty()) {
+                showCapturedPiece("Couldn’t identify the piece. Take a clearer photo and try again.");
+                return;
+            }
+            String occasion = result.optString("occasion");
+            if (!Wardrobe.OCCASIONS.contains(occasion)) occasion = "Everyday";
+            int colorIndex = COLORS.indexOf(color);
+            Wardrobe.Piece piece = new Wardrobe.Piece(Wardrobe.id(), type.name, type.category, color, occasion,
+                Wardrobe.clean(result.optString("brand"), 80), type.asset(colorIndex < 0 ? Garments.WHITE : HEX[colorIndex]),
+                views.get(0), java.util.Collections.emptyList(), false, false, "", "All-season", "", PhotoCrop.Bounds.FULL,
+                new Wardrobe.PieceDetails(views.subList(1, views.size()), Wardrobe.clean(result.optString("material"), 40),
+                    "", Wardrobe.clean(result.optString("description"), 600),
+                    result.optBoolean("patterned"), result.optBoolean("printed")));
+            app.wardrobe.put(piece);
+            if (!app.wardrobe.save()) {
+                showCapturedPiece("Couldn’t save the piece. Check available storage and try again.");
+                return;
+            }
+            app.notifyUser("Piece added");
+            if (next) {
+                files.clear();
+                app.refresh();
+                showChoice();
+                camera();
+            } else finishAdding(java.util.Collections.singletonList(piece));
+        }, this::showCapturedPiece);
+    }
+
+    private void identifyBatch(int requestId, List<String> views, int start, JSONObject previous,
+                               Consumer<JSONObject> identified, Consumer<String> failed) {
+        int end = Math.min(start + ANALYSIS_BATCH, views.size());
+        progress("Identifying piece", views.size() > ANALYSIS_BATCH
+            ? "Photos " + (start + 1) + "–" + end + " of " + views.size() : "");
+        worker.execute(() -> {
+            JSONObject body = new JSONObject();
+            try {
+                JSONArray images = new JSONArray();
+                for (String file : views.subList(start, end))
+                    images.put(Base64.encodeToString(app.photos.analysisBytes(file), Base64.NO_WRAP));
+                body.put("images", images);
+                if (previous != null) body.put("previous", previous);
+            } catch (IOException | JSONException | RuntimeException error) {
+                app.runOnUiThread(() -> {
+                    if (current(requestId)) failed.accept("Couldn’t read a photo. Try again.");
+                });
+                return;
+            }
+            app.runOnUiThread(() -> {
+                if (!current(requestId)) return;
+                app.stylist.ask(Stylist.Action.GARMENT, body, result -> {
+                    if (!current(requestId)) return;
+                    if (end < views.size()) identifyBatch(requestId, views, end, result, identified, failed);
+                    else identified.accept(result);
+                }, error -> { if (current(requestId)) failed.accept(error); });
+            });
         });
     }
 
@@ -687,15 +780,13 @@ final class PhotoFlow {
         finishAdding(added);
     }
 
-    void piece(Wardrobe.Piece piece) { piece(piece, false); }
+    void piece(Wardrobe.Piece piece) { piece(piece, 0); }
 
-    private void piece(Wardrobe.Piece piece, boolean back) {
+    private void piece(Wardrobe.Piece piece, int index) {
         if (piece == null) return;
         app.showSheet("pieceDetail", piece.name, 1, content -> {
-            if (back && piece.details.backPhoto.isEmpty()) content.addView(ui.body("No back photo yet."));
-            else content.addView(app.components.image(piece.asset, back ? piece.details.backPhoto : piece.photo, 196, false), ui.match());
-            ui.add(content, app.components.chips(Arrays.asList("Front", "Back"), back ? "Back" : "Front",
-                side -> piece(piece, side.equals("Back"))), 8);
+            photoPreview(content, piece.asset, piece.photo, piece.details.extraPhotos, index, 196,
+                selected -> piece(piece, selected));
             ui.add(content, ui.body(piece.category + "  ·  " + piece.color), 8);
             if (!piece.details.material.isEmpty()) ui.add(content, ui.body(piece.details.material), 5);
             if (!piece.details.conditions.isEmpty()) ui.add(content, ui.body("Best worn in · " + piece.details.conditions), 5);
@@ -714,7 +805,7 @@ final class PhotoFlow {
                 app.components.secondary(piece.favorite ? "Unfavorite" : "Favorite", piece.favorite ? "heartFill" : "heart", () -> {
                     Wardrobe.Piece updated = piece.copy(piece.sample, !piece.favorite);
                     app.wardrobe.put(updated);
-                    if (app.saveState(piece.favorite ? "Favorite removed" : "Piece favorited")) { app.refresh(); piece(updated, back); }
+                    if (app.saveState(piece.favorite ? "Favorite removed" : "Piece favorited")) { app.refresh(); piece(updated, index); }
                 }), 8);
             ui.add(content, first, 9);
             if (Wardrobe.clothing(piece)) {
@@ -730,6 +821,23 @@ final class PhotoFlow {
                 new LinearLayout.LayoutParams(0, -2, 1));
             ui.add(content, second, 8);
         });
+    }
+
+    private void photoPreview(LinearLayout content, String asset, String cover, List<String> extra,
+                              int index, int height, Consumer<Integer> select) {
+        content.addView(app.components.image(index == 0 ? asset : "", index == 0 ? cover : extra.get(index - 1),
+            height, false), ui.match());
+        if (extra.isEmpty()) return;
+        ui.add(content, ui.body(index == 0 ? "Cover · 1 of " + (extra.size() + 1)
+            : "Photo " + (index + 1) + " of " + (extra.size() + 1)), 5);
+        LinearLayout controls = ui.row();
+        if (index > 0)
+            controls.addView(app.components.secondary("Previous", "back", () -> select.accept(index - 1)),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        if (index < extra.size())
+            controls.addView(app.components.secondary("Next photo", null, () -> select.accept(index + 1)),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        ui.add(content, controls, 5);
     }
 
     private void crop(String source, PhotoCrop.Bounds initial, java.util.function.BiConsumer<String, PhotoCrop.Bounds> apply,
@@ -797,44 +905,33 @@ final class PhotoFlow {
         }
     }
 
-    private void pickFormPhoto(int request) {
-        if (waiting) return;
-        try {
-            app.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("image/*"), request);
-            waiting = true;
-        } catch (ActivityNotFoundException unavailable) {
-            app.notifyUser("Photo picker unavailable.");
-        }
-    }
-
-    private void readFormPhoto(PieceForm target, Uri uri, boolean front) {
+    private void readFormPhotos(PieceForm target, List<Uri> uris, boolean replaceCover, boolean camera) {
         int requestId = ++generation;
-        progress("Opening photo", "");
+        progress("Opening photos", "");
         worker.execute(() -> {
-            String opened;
-            try { opened = app.photos.read(uri, false); }
-            catch (IOException | RuntimeException error) { opened = null; }
-            String file = opened;
+            List<String> opened = new ArrayList<>();
+            for (Uri uri : uris) {
+                try { opened.add(app.photos.read(uri, camera)); }
+                catch (IOException | RuntimeException ignored) {}
+            }
+            if (camera) CaptureProvider.file(app).delete();
             app.runOnUiThread(() -> {
                 if (!current(requestId)) {
-                    if (file != null) app.photos.delete(file);
+                    for (String file : opened) app.photos.delete(file);
                     return;
                 }
-                if (file != null) {
-                    if (front) {
-                        discardStaged(target.photo);
-                        discardStaged(target.sourcePhoto);
-                        target.photo = target.sourcePhoto = file;
-                        target.crop = PhotoCrop.Bounds.FULL;
+                staged.addAll(opened);
+                for (String file : opened) {
+                    if (replaceCover || target.photo.isEmpty()) {
+                        target.setCover(file);
                     } else {
-                        discardStaged(target.backPhoto);
-                        target.backPhoto = file;
+                        target.extraPhotos.add(file);
+                        target.photoIndex = target.extraPhotos.size();
                     }
-                    staged.add(file);
                 }
                 target.show();
-                if (file == null) app.notifyUser("Couldn’t open that photo. Choose another.");
+                if (opened.size() != uris.size())
+                    app.notifyUser(opened.isEmpty() ? "Couldn’t open photos. Choose again." : "Some photos couldn’t be opened.");
             });
         });
     }
@@ -843,14 +940,16 @@ final class PhotoFlow {
         private final Wardrobe.Piece original;
         private final boolean adding;
         private String name, category, color, occasion, brand, tags, fit, warmth;
-        private String photo, sourcePhoto, backPhoto, material, conditions, description;
+        private String photo, sourcePhoto, material, conditions, description;
+        private final List<String> extraPhotos;
+        private int photoIndex;
         private boolean patterned, printed;
         private PhotoCrop.Bounds crop;
 
         PieceForm(Wardrobe.Piece original, boolean adding) {
             this.original = original;
             this.adding = adding;
-            backPhoto = original.details.backPhoto;
+            extraPhotos = new ArrayList<>(original.details.extraPhotos);
             material = original.details.material;
             conditions = original.details.conditions;
             description = original.details.description;
@@ -875,7 +974,9 @@ final class PhotoFlow {
             catch (JSONException error) { throw new IllegalStateException(error); }
             state.putBoolean("adding", adding);
             state.putStringArray("fields", new String[] {name, category, color, occasion, brand, tags, fit, warmth,
-                photo, backPhoto, material, conditions, description, sourcePhoto});
+                photo, "", material, conditions, description, sourcePhoto});
+            state.putStringArrayList("extraPhotos", new ArrayList<>(extraPhotos));
+            state.putInt("photoIndex", photoIndex);
             state.putBoolean("patterned", patterned);
             state.putBoolean("printed", printed);
             state.putIntArray("crop", crop.array());
@@ -886,7 +987,12 @@ final class PhotoFlow {
             String[] fields = state.getStringArray("fields");
             if (fields == null || fields.length != 14) return;
             name = fields[0]; category = fields[1]; color = fields[2]; occasion = fields[3]; brand = fields[4];
-            tags = fields[5]; fit = fields[6]; warmth = fields[7]; photo = fields[8]; backPhoto = fields[9];
+            tags = fields[5]; fit = fields[6]; warmth = fields[7]; photo = fields[8];
+            ArrayList<String> savedPhotos = state.getStringArrayList("extraPhotos");
+            extraPhotos.clear();
+            if (savedPhotos != null) extraPhotos.addAll(savedPhotos);
+            else if (!fields[9].isEmpty()) extraPhotos.add(fields[9]);
+            photoIndex = Math.min(state.getInt("photoIndex"), extraPhotos.size());
             material = fields[10]; conditions = fields[11]; description = fields[12];
             sourcePhoto = fields[13];
             patterned = state.getBoolean("patterned");
@@ -899,29 +1005,42 @@ final class PhotoFlow {
             active = true;
             app.showSheet(FLOW, adding ? "Piece details" : "Edit piece", 0, content -> {
                 if (!photo.isEmpty()) {
-                    content.addView(app.components.image(original.asset, photo, 110, false), ui.match());
-                    ui.add(content, app.components.secondary("Crop photo", null, () -> {
-                        crop(sourcePhoto, crop, (file, bounds) -> {
-                            if (!photo.equals(sourcePhoto)) discardStaged(photo);
-                            if (!file.equals(sourcePhoto)) staged.add(file);
-                            photo = file;
-                            crop = bounds;
-                            show();
-                        }, this::show);
-                    }), 6);
-                }
-                ui.add(content, app.components.secondary(photo.isEmpty() ? "Add front photo" : "Replace front photo",
-                    "photo", () -> pickFormPhoto(FRONT_PICKER)), 6);
-                if (!backPhoto.isEmpty()) {
-                    ui.add(content, app.components.image("", backPhoto, 100, false), 6);
-                    ui.add(content, app.components.secondary("Remove back photo", null, () -> {
-                        discardStaged(backPhoto);
-                        backPhoto = "";
+                    photoPreview(content, original.asset, photo, extraPhotos, photoIndex, 135, index -> {
+                        photoIndex = index;
+                        show();
+                    });
+                    if (photoIndex == 0) {
+                        ui.add(content, app.components.secondary("Crop cover", null, () ->
+                            crop(sourcePhoto, crop, (file, bounds) -> {
+                                if (!photo.equals(sourcePhoto)) discardStaged(photo);
+                                if (!file.equals(sourcePhoto)) staged.add(file);
+                                photo = file;
+                                crop = bounds;
+                                show();
+                            }, this::show)), 6);
+                        ui.add(content, app.components.secondary("Replace cover", "photo",
+                            () -> pickPhotos(FRONT_PICKER, 1)), 6);
+                    }
+                    ui.add(content, app.components.secondary("Remove photo", null, () -> {
+                        if (photoIndex == 0) setCover(extraPhotos.isEmpty() ? "" : extraPhotos.remove(0));
+                        else {
+                            discardStaged(extraPhotos.remove(photoIndex - 1));
+                            photoIndex = Math.min(photoIndex, extraPhotos.size());
+                        }
                         show();
                     }), 6);
+                } else {
+                    ui.add(content, ui.body("Add front, back, or detail photos of the same piece."), 4);
                 }
-                ui.add(content, app.components.secondary(backPhoto.isEmpty() ? "Add back photo" : "Replace back photo",
-                    "photo", () -> pickFormPhoto(BACK_PICKER)), 6);
+                LinearLayout actions = ui.row();
+                ui.equal(actions, app.components.secondary("Take photo", "camera", PhotoFlow.this::camera),
+                    app.components.secondary("Choose photos", "photo", () -> pickPhotos(FORM_PICKER, Integer.MAX_VALUE)), 8);
+                ui.add(content, actions, 8);
+                if (!photo.isEmpty()) ui.add(content, app.components.secondary("Identify with ChatGPT", "spark",
+                    () -> {
+                        if (app.stylist.paired()) identify();
+                        else app.connectionHelp(FLOW, this::show);
+                    }), 8);
                 android.widget.EditText nameInput = field(content, "Name", name, 65, value -> name = value);
                 field(content, "Color", color, 35, value -> color = value);
                 List<String> categories = new ArrayList<>(Wardrobe.CLOTHING);
@@ -942,6 +1061,47 @@ final class PhotoFlow {
                 ui.add(content, app.components.primary("Save piece", "check", () -> save(nameInput)), 12);
                 ui.add(content, app.components.secondary("Back", "back", this::back), 8);
             });
+        }
+
+        private void setCover(String file) {
+            discardStaged(photo);
+            discardStaged(sourcePhoto);
+            photo = sourcePhoto = file;
+            crop = PhotoCrop.Bounds.FULL;
+            photoIndex = 0;
+        }
+
+        private void identify() {
+            app.hideKeyboard();
+            List<String> views = new ArrayList<>();
+            views.add(photo);
+            views.addAll(extraPhotos);
+            identifyBatch(++generation, views, 0, null, this::applyIdentification, this::identifyError);
+        }
+
+        private void identifyError(String message) {
+            show();
+            app.notifyUser(message);
+        }
+
+        private void applyIdentification(JSONObject result) {
+            Garments.Type type = app.garments.find(result.optString("type_id"));
+            if (type == null) {
+                identifyError("No piece identified. Try a clearer photo or enter details.");
+                return;
+            }
+            if (name.isEmpty()) name = type.name;
+            if (color.isEmpty()) color = result.optString("color");
+            if (brand.isEmpty()) brand = result.optString("brand");
+            if (material.isEmpty()) material = result.optString("material");
+            if (description.isEmpty()) {
+                description = result.optString("description");
+                patterned = patterned || result.optBoolean("patterned");
+                printed = printed || result.optBoolean("printed");
+            }
+            if (adding && original.name.isEmpty() && category.equals(original.category)) category = type.category;
+            show();
+            app.notifyUser("Review the suggested details before saving.");
         }
 
         private void back() {
@@ -979,25 +1139,28 @@ final class PhotoFlow {
                 Wardrobe.clean(color, 35), occasion, Wardrobe.clean(brand, 80), asset,
                 photo, labels, false, original.favorite, fit, warmth,
                 photo.equals(sourcePhoto) ? "" : sourcePhoto, crop,
-                new Wardrobe.PieceDetails(backPhoto, Wardrobe.clean(material, 40), Wardrobe.clean(conditions, 120),
+                new Wardrobe.PieceDetails(extraPhotos, Wardrobe.clean(material, 40), Wardrobe.clean(conditions, 120),
                     Wardrobe.clean(description, 600), patterned, printed));
             app.wardrobe.put(piece);
-            if (app.saveState(adding ? "Piece added" : "Piece updated")) {
-                if (!adding) deleteUnused(original.photo);
-                deleteUnused(original.originalPhoto);
-                deleteUnused(original.details.backPhoto);
-                clearForm();
-                app.hideKeyboard();
-                if (!adding) {
-                    app.refresh();
-                    piece(piece);
-                } else {
-                    if (!original.photo.isEmpty()) processed++;
-                    if (purpose == Mode.OUTFIT || purpose == Mode.BOARD) finishAdding(java.util.Collections.singletonList(piece));
-                    else if (processed < files.size()) photoReady("");
-                    else if (pieces.isEmpty()) finishAdding(java.util.Collections.singletonList(piece));
-                    else review();
-                }
+            if (!app.saveState(adding ? "Piece added" : "Piece updated")) {
+                if (adding) app.wardrobe.pieces.remove(piece);
+                else app.wardrobe.put(original);
+                return;
+            }
+            if (!adding) deleteUnused(original.photo);
+            deleteUnused(original.originalPhoto);
+            for (String file : original.details.extraPhotos) deleteUnused(file);
+            clearForm();
+            app.hideKeyboard();
+            if (!adding) {
+                app.refresh();
+                piece(piece);
+            } else {
+                if (!original.photo.isEmpty()) processed++;
+                if (purpose == Mode.OUTFIT || purpose == Mode.BOARD) finishAdding(java.util.Collections.singletonList(piece));
+                else if (processed < files.size()) photoReady("");
+                else if (pieces.isEmpty()) finishAdding(java.util.Collections.singletonList(piece));
+                else review();
             }
         }
 
@@ -1034,7 +1197,7 @@ final class PhotoFlow {
             app.studio.removeEverywhere(piece.id);
             deleteUnused(piece.photo);
             deleteUnused(piece.originalPhoto);
-            deleteUnused(piece.details.backPhoto);
+            for (String file : piece.details.extraPhotos) deleteUnused(file);
             app.closeSheet();
             app.refresh();
         });

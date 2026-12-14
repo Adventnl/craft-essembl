@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.util.LruCache;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -80,6 +81,16 @@ final class Photos {
     byte[] bytes(String file) throws IOException {
         if (!PHOTO_NAME.matcher(file).matches()) throw new IOException("Invalid photo");
         return Files.readAllBytes(new File(directory, file).toPath());
+    }
+
+    byte[] analysisBytes(String file) throws IOException {
+        byte[] jpeg = bytes(file);
+        if (jpeg.length <= 450_000) return jpeg;
+        Bitmap bitmap = bitmap("", file);
+        ByteArrayOutputStream reduced = new ByteArrayOutputStream();
+        if (bitmap == null || !bitmap.compress(Bitmap.CompressFormat.JPEG, 82, reduced) || reduced.size() > 450_000)
+            throw new IOException("Could not prepare photo");
+        return reduced.toByteArray();
     }
 
     String read(Uri uri, boolean camera) throws IOException {

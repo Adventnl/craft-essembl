@@ -1,8 +1,10 @@
 package com.fittingroom.android;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -301,27 +303,61 @@ public final class MainActivity extends Activity {
             state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             ui.add(content, state, 6);
             TextView help = ui.body("");
-            Runnable check = () -> {
-                if (!stylist.paired()) {
-                    state.setText("Not paired");
-                    help.setText("On your computer, run codex login and sign in with ChatGPT. Connect your phone with USB debugging or start your emulator.");
-                    return;
-                }
-                state.setText("Checking connection…");
-                help.setText("");
-                stylist.check(() -> state.setText("Connected"), message -> {
-                    state.setText("Companion unavailable");
-                    help.setText(message);
-                });
-            };
             ui.add(content, help, 5);
-            ui.add(content, ui.body("From the project folder, run this on your computer and keep it running."), 10);
-            TextView command = ui.text("app/android/connect-chatgpt.sh", 13, 650, ui.ink);
-            command.setTextIsSelectable(true);
-            ui.add(content, command, 5);
-            ui.add(content, components.secondary("Check connection", "spark", check), 11);
+            android.widget.EditText code = ui.input("Pairing code", "", 32);
+            code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            code.setSaveEnabled(false);
+            ui.add(content, code, 8);
+            View pairButton = components.secondary("Pair phone", null, () -> {});
+            pairButton.setOnClickListener(button -> {
+                button.setEnabled(false);
+                help.setText("");
+                state.setText("Pairing…");
+                stylist.pair(code.getText().toString(), () -> {
+                    code.setText("");
+                    hideKeyboard();
+                    if (sheetIs(key)) connectionHelp(key, back);
+                }, message -> {
+                    state.setText("Pairing failed");
+                    help.setText(message);
+                    button.setEnabled(true);
+                });
+            });
+            ui.add(content, pairButton, 8);
+            code.setVisibility(paired ? View.GONE : View.VISIBLE);
+            pairButton.setVisibility(paired ? View.GONE : View.VISIBLE);
+            if (paired) {
+                Runnable check = () -> {
+                    state.setText("Checking connection…");
+                    help.setText("");
+                    stylist.check(() -> {
+                        state.setText("Using ChatGPT plan");
+                        code.setVisibility(View.GONE);
+                        pairButton.setVisibility(View.GONE);
+                    }, (message, needsPairing) -> {
+                        state.setText(needsPairing ? "Pairing required" : "ChatGPT unavailable");
+                        help.setText(message);
+                        int visibility = needsPairing ? View.VISIBLE : View.GONE;
+                        code.setVisibility(visibility);
+                        pairButton.setVisibility(visibility);
+                    });
+                };
+                ui.add(content, components.secondary("Check connection", "spark", check), 11);
+                check.run();
+            } else {
+                help.setText("Enter the pairing code from your companion.");
+            }
+            if (back == null) {
+                ui.add(content, components.secondary("Manage usage", null, () -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage")));
+                    } catch (ActivityNotFoundException error) {
+                        help.setText("Open ChatGPT Settings and select Usage.");
+                    }
+                }), 8);
+            }
             if (back != null) ui.add(content, components.secondary("Back", "back", back), 8);
-            check.run();
         });
     }
 
